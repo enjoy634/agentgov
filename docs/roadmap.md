@@ -14,6 +14,17 @@ tested increment. Checkpoints at the end of weeks 4 and 6 decide what gets cut.
 | 7 | Hardening and security | Fault injection (kill/restart), adversarial policy tests, secret redaction, e2e tests, docs | Recovery rate measured; security tests green; CI covers unit + integration |
 | 8 | Release | Final eval report, demo video, blog post, v0.1.0, resume bullets with measured numbers; optional upstream PR | Fresh clone runs in ~10 minutes; every resume number reproduced by scripts |
 
+## Working cadence
+
+- Work is delivered in small daily increments (target: Monday–Friday, roughly 2–4 hours per day),
+  not as one weekly drop. Each day ends with a testable change, a few well-scoped commits, a push,
+  and green CI.
+- Commit only work that actually happened. Do not backdate commits, create empty commits, or fake
+  activity for the contribution graph.
+- Each day's work stays inside that day's checklist. Unfinished items roll over to the next day
+  instead of squeezing several days into one session.
+- Tick checklist items as they complete and record real measurements (tokens, cost, latency).
+
 ## Milestone gates
 
 - **End of week 4:** if the evaluation runner is not working, drop the web console and non-essentials;
@@ -43,6 +54,46 @@ tested increment. Checkpoints at the end of weeks 4 and 6 decide what gets cut.
 - The core gateway installs quickly. The `agent` extra installs hundreds of packages, so it is opt-in
   and has its own CI job.
 - Docker Compose and the Dockerfile were written but could not be executed locally in Week 1.
+
+## Week 2 (Runtime MVP) — daily checklist
+
+Week 2 acceptance: create, stream, and stop a session through the API; session metadata and events
+survive a gateway restart.
+
+### Day 1 — SDK internals and runtime design
+
+- [ ] Read the SDK implementation for the conversation loop, confirmation hooks, persistence, and
+  the Docker/Kubernetes workspace path.
+- [ ] Write `docs/notes-week2-sdk-internals.md` answering: where tool calls can be intercepted, how
+  pending actions are grouped, how conversation persistence works, and how SDK events map to our
+  session event stream.
+- Commit scope: documentation only.
+
+### Day 2 — Session and event persistence
+
+- [ ] Add `sessions` and `session_events` models scoped to projects, with an Alembic migration.
+- [ ] Add repository helpers and model tests (SQLite) covering ordering and project scoping.
+- Commit scope: `feat(session): ...`.
+
+### Day 3 — Runtime adapter
+
+- [ ] Add an internal runtime adapter over the OpenHands SDK using conversation callbacks.
+- [ ] Normalize SDK events into our event payloads; provide a fake runtime for API tests.
+- Commit scope: `feat(runtime): ...`.
+
+### Day 4 — Session API and SSE
+
+- [ ] Add session create/list/get, send-message, and stop endpoints under a project.
+- [ ] Add event history plus an SSE stream (with `Last-Event-ID` replay) backed by stored events.
+- [ ] Add API tests for create, stream, stop, and validation failures.
+- Commit scope: `feat(api): ...`.
+
+### Day 5 — Integration, restart, and weekly close
+
+- [ ] Add an end-to-end test proving session metadata and events survive a gateway restart.
+- [ ] Run a real SDK smoke test if useful, record tokens/cost, and update this checklist.
+- [ ] Update docs (README/architecture if behavior changed), keep CI green, write a short weekly
+  summary in the PR or commit message.
 
 ## Notes on metrics
 
