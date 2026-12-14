@@ -40,6 +40,20 @@ instead of duplicating it.
    comparison, console.
 5. **Evaluation can reuse normalized events** (tool calls, token usage, costs) as metric inputs.
 
+## Verified runtime observations (2026-12-14, Windows 11, Python 3.13.13)
+
+- Direct DeepSeek access works through LiteLLM with
+  `LLM(model="deepseek/deepseek-flash", api_key=..., base_url="https://api.deepseek.com")`.
+  Cost surfaced in `llm.metrics.accumulated_cost`; two small hello runs cost about $0.0017 and $0.0026.
+- On Windows, `TerminalTool` executed PowerShell commands (observed `Get-Content` returning exit code 0),
+  and `FileEditorTool` edited files in the local workspace.
+- Callback events are serializable with `model_dump_json()`. The simple task produced 19 events:
+  `SystemPromptEvent` ×1, `MessageEvent` ×2, `ActionEvent` ×8, `ObservationEvent` ×8. This JSONL stream
+  is a good prototype input for the gateway's event store and SSE stream (week 2).
+- LiteLLM tries to refresh its remote model cost map on import; with TLS errors locally it retried,
+  then fell back to the bundled map. Setting `LITELLM_LOCAL_MODEL_COST_MAP=True` in local runs avoids
+  that delay.
+
 ## Open questions for week 2
 
 - Is there a per-tool hook that can veto an action before execution, or is confirmation mode the only

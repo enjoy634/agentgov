@@ -108,7 +108,8 @@ uv run --env-file .env --extra agent python examples/hello_agent.py
 ```
 
 `LLM_MODEL`, `LLM_API_KEY`, and optionally `LLM_BASE_URL` are required; for DeepSeek use
-`LLM_MODEL=deepseek/deepseek-flash`, `LLM_BASE_URL=https://api.deepseek.com`.
+`LLM_MODEL=deepseek/deepseek-flash`, `LLM_BASE_URL=https://api.deepseek.com`. The example writes
+`FACTS.txt` and an event trace (`trace.jsonl`) to `.hello-work/`, which is git-ignored.
 
 ## Development
 

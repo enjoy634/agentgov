@@ -33,7 +33,7 @@ tested increment. Checkpoints at the end of weeks 4 and 6 decide what gets cut.
 - [x] SDK extra installed and `scripts/check_sdk.py` returns 0 (openhands-sdk 1.69.0, openhands-tools 1.69.0)
 - [x] Read SDK docs/examples and record notes in [notes-week1-sdk.md](notes-week1-sdk.md)
 - [ ] Read SDK implementation details for the agent loop, confirmation hooks, and Docker workspace
-- [ ] Run a real hello-world agent against an LLM and save the trace (needs API key)
+- [x] Ran hello-agent with DeepSeek (`deepseek/deepseek-flash`): FACTS.txt created and a 19-event JSONL trace saved to `.hello-work/trace.jsonl` (two runs cost about $0.0017 and $0.0026; traces are git-ignored)
 - [x] Create the public GitHub repository (`enjoy634/agentgov`), push `main`, and confirm CI passes (quality + agent-sdk jobs)
 - [ ] Enable branch protection / required status checks on `main`
 

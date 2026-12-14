@@ -13,7 +13,7 @@ Adapted from the SDK's examples/01_standalone_sdk/01_hello_world.py.
 import os
 from pathlib import Path
 
-from openhands.sdk import LLM, Agent, Conversation, Tool
+from openhands.sdk import LLM, Agent, Conversation, Event, Tool
 from openhands.tools.file_editor import FileEditorTool
 from openhands.tools.task_tracker import TaskTrackerTool
 from openhands.tools.terminal import TerminalTool
@@ -29,6 +29,12 @@ def main() -> None:
 
     workspace = Path(".hello-work").resolve()
     workspace.mkdir(parents=True, exist_ok=True)
+    trace_path = workspace / "trace.jsonl"
+    trace_path.write_text("", encoding="utf-8")
+
+    def record_event(event: Event) -> None:
+        with trace_path.open("a", encoding="utf-8") as handle:
+            handle.write(event.model_dump_json() + "\n")
 
     llm = LLM(
         model=model,
@@ -43,10 +49,15 @@ def main() -> None:
             Tool(name=TaskTrackerTool.name),
         ],
     )
-    conversation = Conversation(agent=agent, workspace=str(workspace))
+    conversation = Conversation(
+        agent=agent,
+        workspace=str(workspace),
+        callbacks=[record_event],
+    )
     conversation.send_message("Write 3 facts about this workspace into FACTS.txt.")
     conversation.run()
     print("Conversation finished.")
+    print(f"Trace: {trace_path}")
     print(f"Accumulated cost: {llm.metrics.accumulated_cost}")
 
 

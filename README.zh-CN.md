@@ -58,7 +58,8 @@ uv run --env-file .env --extra agent python examples/hello_agent.py
 ```
 
 需要 `LLM_MODEL`、`LLM_API_KEY`，可选 `LLM_BASE_URL`；DeepSeek 示例：
-`LLM_MODEL=deepseek/deepseek-flash`、`LLM_BASE_URL=https://api.deepseek.com`。
+`LLM_MODEL=deepseek/deepseek-flash`、`LLM_BASE_URL=https://api.deepseek.com`。示例会把 `FACTS.txt`
+和事件 trace（`trace.jsonl`）写到被 git 忽略的 `.hello-work/` 目录。
 
 打开 <http://localhost:8000/docs>，或：
 
