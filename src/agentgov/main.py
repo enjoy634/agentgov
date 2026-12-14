@@ -1,0 +1,60 @@
+import logging
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+
+from agentgov import __version__, models  # noqa: F401  (import registers ORM models)
+from agentgov.api.router import api_router
+from agentgov.api.routes import health
+from agentgov.config import Settings, get_settings
+from agentgov.db import Base, create_database
+
+logger = logging.getLogger(__name__)
+
+
+def create_app(settings: Settings | None = None) -> FastAPI:
+    """Build the FastAPI application; tests pass an isolated ``Settings``."""
+    resolved = settings or get_settings()
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        engine, session_factory = create_database(resolved.database_url)
+        app.state.engine = engine
+        app.state.session_factory = session_factory
+        if resolved.auto_create_tables:
+            async with engine.begin() as connection:
+                await connection.run_sync(Base.metadata.create_all)
+        logger.info("AgentGov started (environment=%s)", resolved.environment)
+        try:
+            yield
+        finally:
+            await engine.dispose()
+
+    app = FastAPI(
+        title=resolved.app_name,
+        description="Execution governance and evaluation platform for coding agents.",
+        version=__version__,
+        lifespan=lifespan,
+    )
+    if resolved.cors_origins:
+        app.add_middleware(
+            CORSMiddleware,
+            allow_origins=resolved.cors_origins,
+            allow_credentials=True,
+            allow_methods=["*"],
+            allow_headers=["*"],
+        )
+
+    app.include_router(health.router)
+    app.include_router(api_router)
+
+    @app.get("/", include_in_schema=False)
+    async def root() -> dict[str, str]:
+        return {"name": resolved.app_name, "version": __version__, "docs": "/docs"}
+
+    return app
+
+
+app = create_app()

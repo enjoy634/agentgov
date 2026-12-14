@@ -1,0 +1,134 @@
+# AgentGov
+
+**Open-source execution governance and evaluation platform for coding agents.**
+
+AgentGov sits on top of the [OpenHands Software Agent SDK](https://github.com/OpenHands/software-agent-sdk)
+and adds the layer teams need before letting agents touch real repositories: project isolation,
+deterministic policy-based tool control, human approval, quotas, audit logs, and reproducible
+evaluation.
+
+> **Status:** Week 1 scaffold. The API surface is small on purpose and grows each week; see
+> [docs/roadmap.md](docs/roadmap.md). Nothing in this README claims behavior that is not implemented.
+
+## Why AgentGov
+
+- Agents run shell commands, edit files, and reach the network. Controls that live only in a prompt
+  are suggestions, not guarantees. AgentGov enforces them in the execution path and records what
+  happened.
+- "It worked in the demo" is not evidence. AgentGov ships an evaluation runner with baseline
+  comparison so model, prompt, and policy changes are measured rather than guessed.
+- It is built on a permissively licensed (MIT) Python agent runtime instead of a closed harness.
+
+## What works today
+
+- FastAPI service with `/healthz` and `/readyz` (database check).
+- `POST /api/v1/projects` and `GET /api/v1/projects` persisted with SQLAlchemy async ORM.
+- Alembic migration for the `projects` table.
+- Docker Compose (PostgreSQL + API) and GitHub Actions CI.
+- `scripts/check_sdk.py` to verify the OpenHands SDK is importable and exposes the tools we build on.
+
+Planned (tracked in [docs/roadmap.md](docs/roadmap.md)): sessions + SSE streaming, policy engine and
+approval gateway, API keys/RBAC, quotas and audit logs, evaluation runner, observability, web console.
+
+## Architecture (target)
+
+```
+                 Web console (planned)            REST / SSE clients
+                          │                              │
+                          └──────────────┬───────────────┘
+                                    FastAPI gateway
+                     ┌───────────────────┼────────────────────┐
+                     │                   │                    │
+               Project / session   Policy engine       Evaluation runner
+                     │                   │                    │
+                     └─────────► OpenHands SDK ◄───────────────┘
+                                     │
+                       Tools · MCP · Docker workspace
+                                     │
+        PostgreSQL (metadata, audit, eval results) · OpenTelemetry / Prometheus
+```
+
+Trust boundaries and threat assumptions are documented in
+[docs/security/threat-model.md](docs/security/threat-model.md).
+
+## Quick start
+
+Requirements: Python 3.12+ (3.13 recommended) and [uv](https://docs.astral.sh/uv/).
+
+```bash
+uv sync
+uv run alembic upgrade head
+uv run uvicorn agentgov.main:app --reload
+```
+
+The gateway installs without the agent runtime. Enable the OpenHands SDK extra when you need it:
+
+```bash
+uv sync --extra agent
+```
+
+Then open <http://localhost:8000/docs> or try:
+
+```bash
+curl -X POST http://localhost:8000/api/v1/projects \
+  -H "Content-Type: application/json" \
+  -d '{"name":"Demo","slug":"demo"}'
+curl http://localhost:8000/api/v1/projects
+```
+
+By default the service uses a local SQLite database (`agentgov.db`), which is convenient for
+development and tests. Set `AGENTGOV_DATABASE_URL` to a PostgreSQL URL for production, and run
+`alembic upgrade head` instead of relying on table auto-creation.
+
+### Docker Compose
+
+```bash
+docker compose up --build
+```
+
+Compose starts PostgreSQL, waits for it to be healthy, runs migrations, then starts the API on
+<http://localhost:8000>. Not verified in the Week 1 environment because Docker was unavailable
+there; please report issues.
+
+### Verify the SDK
+
+```bash
+uv sync --extra agent
+uv run --extra agent python scripts/check_sdk.py
+```
+
+## Development
+
+```bash
+uv run ruff check .
+uv run ruff format --check .
+uv run mypy src
+uv run pytest
+uv run pre-commit install
+```
+
+`make check` runs lint, type check, and tests together.
+
+## Repository layout
+
+```
+src/agentgov/        FastAPI app, settings, ORM models, API routes
+migrations/          Alembic migration environment and revisions
+tests/               Async API tests against an isolated SQLite database
+scripts/             Week 1 SDK verification spike
+docs/                Architecture, roadmap, ADRs, threat model
+```
+
+## Documentation
+
+- [Architecture](docs/architecture.md)
+- [Roadmap](docs/roadmap.md)
+- [Threat model](docs/security/threat-model.md)
+- Architecture decisions: [0001](docs/adr/0001-record-architecture-decisions.md),
+  [0002](docs/adr/0002-base-on-openhands-sdk.md),
+  [0003](docs/adr/0003-api-stack-and-persistence.md),
+  [0004](docs/adr/0004-governance-outside-the-model.md)
+
+## License
+
+[MIT](LICENSE)
