@@ -51,11 +51,14 @@ uv sync --extra agent
 uv run --extra agent python scripts/check_sdk.py
 ```
 
-运行一个最小真实 Agent（需要设置 `LLM_MODEL`、`LLM_API_KEY`，可选 `LLM_BASE_URL`）：
+运行一个最小真实 Agent：把模型凭据写入本地 `.env`（已被 git 忽略，参考 `.env.example`），再用 uv 加载：
 
 ```bash
-uv run --extra agent python examples/hello_agent.py
+uv run --env-file .env --extra agent python examples/hello_agent.py
 ```
+
+需要 `LLM_MODEL`、`LLM_API_KEY`，可选 `LLM_BASE_URL`；DeepSeek 示例：
+`LLM_MODEL=deepseek/deepseek-flash`、`LLM_BASE_URL=https://api.deepseek.com`。
 
 打开 <http://localhost:8000/docs>，或：
 

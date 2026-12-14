@@ -100,11 +100,15 @@ uv sync --extra agent
 uv run --extra agent python scripts/check_sdk.py
 ```
 
-To run a tiny real agent (needs `LLM_MODEL`, `LLM_API_KEY`, and optionally `LLM_BASE_URL`):
+To run a tiny real agent, put model credentials in a local `.env` (git-ignored; see
+`.env.example`) and load it with uv:
 
 ```bash
-uv run --extra agent python examples/hello_agent.py
+uv run --env-file .env --extra agent python examples/hello_agent.py
 ```
+
+`LLM_MODEL`, `LLM_API_KEY`, and optionally `LLM_BASE_URL` are required; for DeepSeek use
+`LLM_MODEL=deepseek/deepseek-flash`, `LLM_BASE_URL=https://api.deepseek.com`.
 
 ## Development
 
