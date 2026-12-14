@@ -20,6 +20,8 @@ jobs:
           enable-cache: true
       - name: Install dependencies
         run: uv sync --frozen
+      - name: Secret scan
+        run: uv run python scripts/check_secrets.py
       - name: Lint
         run: uv run ruff check .
       - name: Format check

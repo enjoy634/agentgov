@@ -5,6 +5,9 @@
 
 **面向代码 Agent 的开源执行治理与评测平台。**
 
+> 独立项目声明：AgentGov 与 OpenHands、DeepSeek、GitHub 不存在隶属或背书关系，
+> 相关名称仅用于标识所使用的上游 SDK 与服务。
+
 AgentGov 构建在 [OpenHands Software Agent SDK](https://github.com/OpenHands/software-agent-sdk) 之上，
 补齐团队让 Agent 接触真实仓库前所需要的平台能力：项目隔离、基于确定性策略的工具控制、人工审批、
 配额、审计日志，以及可复现的评测对比。
@@ -93,12 +96,23 @@ uv run pre-commit install
 
 `make check` 会一次运行 lint、类型检查与测试。
 
+## 安全、隐私与合规
+
+- 不要提交任何凭据。`.env` 已被 git 忽略；pre-commit 与 CI 会运行 `scripts/check_secrets.py`
+  拦截常见 token 模式和被跟踪的密钥文件。
+- 运行 Agent 时，提示词和工作区上下文会发送给所配置的模型服务商；本地 trace（`.hello-work/trace.jsonl`）
+  与数据库可能包含代码和模型输出，应视为敏感数据并保持 git 忽略。
+- **当前限制：** 本地 hello-agent 演示直接在宿主机上运行工具，尚无沙箱（第 3 周计划中）。目前只应
+  用于可信任务和非敏感仓库。
+- 数据流、许可义务与服务商条款见 [docs/compliance.md](docs/compliance.md)；这些文档不构成法律意见。
+
 ## 文档
 
 - [架构](docs/architecture.md)
 - [路线图](docs/roadmap.md)
 - [第 1 周 SDK 笔记](docs/notes-week1-sdk.md)
 - [威胁模型](docs/security/threat-model.md)
+- [合规、隐私与数据处理](docs/compliance.md)
 - 架构决策记录：[0001](docs/adr/0001-record-architecture-decisions.md)、
   [0002](docs/adr/0002-base-on-openhands-sdk.md)、
   [0003](docs/adr/0003-api-stack-and-persistence.md)、
@@ -106,4 +120,4 @@ uv run pre-commit install
 
 ## 许可
 
-[MIT](LICENSE)
+[MIT](LICENSE) · [第三方声明](THIRD_PARTY_NOTICES.md)

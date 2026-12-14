@@ -1,0 +1,83 @@
+# Compliance, privacy, and data handling
+
+Status: working notes for a personal open-source project (December 2026). **This is not legal
+advice.** Review with qualified counsel before commercial or enterprise deployment.
+
+## License and attribution
+
+- AgentGov's own code is released under the MIT License (`LICENSE`). Contributions are inbound =
+  outbound (see `CONTRIBUTING.md`).
+- The runtime is built on the OpenHands Software Agent SDK (MIT, Copyright (c) 2026 OpenHands
+  contributors). AgentGov calls the SDK as a dependency; we do not vendor or modify its source.
+- Direct dependency licenses are listed in `THIRD_PARTY_NOTICES.md`; every dependency remains under
+  its own license. When redistributing wheels, container images, or binaries that bundle
+  dependencies, keep the required copyright and license notices.
+- Prefer MIT, Apache-2.0, BSD, and similarly permissive licenses for new dependencies. Do not paste
+  code from AGPL, source-available, or unlicensed projects into this repository without reviewing the
+  license obligations first. Record license/provenance decisions in the PR or an ADR.
+- AgentGov is an independent project. It is not affiliated with or endorsed by OpenHands, DeepSeek,
+  or GitHub; those names are used only to identify the upstream projects and services we use.
+- "AgentGov" is a working name. Similar community projects exist, and this project claims no
+  trademark rights. Do a name and trademark check before any commercial launch.
+
+## Data flows
+
+| Data | Where it goes | Notes |
+|---|---|---|
+| Prompts, tool observations, selected workspace context | Configured model provider (e.g. DeepSeek) | Sent on every agent/LLM call; the provider's terms and data-retention policy apply |
+| Repository code, docs, commit metadata | GitHub | The public repository is visible to everyone; do not commit private data |
+| Local API key | `.env` on this machine | Plain text locally, git-ignored, loaded only into the process environment |
+| Session traces (`.hello-work/trace.jsonl`), SQLite database | Local machine | May contain code snippets, paths, and model output; treat as sensitive and keep git-ignored |
+| Evaluation datasets/tasks | Local / repository if public | Use public permissively licensed repos or synthetic tasks; record provenance |
+
+AgentGov itself adds no analytics or telemetry. Optional Langfuse/OpenTelemetry export (planned) is
+self-hosted or opt-in, and payload capture should be off by default.
+
+## Secret handling
+
+- Never commit `.env`, API keys, tokens, or private keys. `.env.example` contains placeholders only.
+- On shared machines, restrict `.env` file permissions to your account (for example with `icacls`
+  on Windows) or store the key in the OS credential manager.
+- The tracked-file scanner (`scripts/check_secrets.py`) runs in pre-commit and CI and blocks common
+  token patterns and tracked secret-bearing files.
+- Traces and logs are treated as sensitive: they can contain workspace content and model output.
+  Review before sharing; do not publish traces from private repositories.
+- If a key is ever exposed (committed, pasted into a chat, shown in a log, or screenshotted), revoke
+  and rotate it at the provider immediately. Removing it from a later commit is not sufficient.
+- Git history rewriting was used once to remove a personal email from the initial commits; the
+  GitHub account is configured to keep email private and block pushes that expose it.
+
+## Current security limitations (important)
+
+- The local `examples/hello_agent.py` demo runs tools **directly on the host** with the current
+  user's privileges. There is no sandbox yet (Docker sandbox is planned for week 3).
+- The terminal tool can read files and environment variables accessible to your user, including
+  `.env`, and the agent's model provider sees prompts and tool observations.
+- Until sandboxing and secret injection/isolation land and are reviewed, run only trusted prompts
+  and non-sensitive repositories. Never point the demo at production credentials or customer data.
+- The platform is not yet suitable for multi-tenant or regulated workloads.
+
+## Model provider terms and content
+
+- DeepSeek API access uses your own key and is subject to DeepSeek's terms of service and data
+  policies. Do not resell or share API access.
+- Check the provider's data-retention and training policies before sending source code or personal
+  data. Choose a provider (or a local model) that matches the sensitivity of your data.
+- Model outputs may be subject to the provider's terms. Keep generated traces/outputs separate from
+  MIT-licensed source, and review them before redistributing.
+- Evaluation numbers must come from real runs and be reproducible; do not fabricate metrics.
+
+## Other third-party terms
+
+- **GitHub**: use is subject to GitHub's Terms of Service; public repositories and standard Actions
+  runners are subject to GitHub's usage policies.
+- **Docker Desktop**: free for personal use and small businesses under Docker's subscription terms;
+  larger companies may need a paid subscription. WSL2, Docker Engine, and other container runtimes
+  are alternatives.
+- **Evaluation datasets**: before including a task set, verify the dataset license and the licenses
+  of the repositories involved. Keep attribution and do not redistribute data you do not have
+  rights to.
+
+## Responsible disclosure
+
+Please report vulnerabilities privately as described in `SECURITY.md`.

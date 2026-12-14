@@ -13,3 +13,10 @@ repos:
       - id: ruff
         args: [--fix]
       - id: ruff-format
+  - repo: local
+    hooks:
+      - id: check-secrets
+        name: check secrets
+        entry: uv run --no-sync python scripts/check_secrets.py
+        language: system
+        pass_filenames: false

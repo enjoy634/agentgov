@@ -5,6 +5,9 @@
 
 **Open-source execution governance and evaluation platform for coding agents.**
 
+> AgentGov is an independent project. It is not affiliated with or endorsed by OpenHands, DeepSeek,
+> or GitHub; those names are used only to identify the upstream SDK and services.
+
 AgentGov sits on top of the [OpenHands Software Agent SDK](https://github.com/OpenHands/software-agent-sdk)
 and adds the layer teams need before letting agents touch real repositories: project isolation,
 deterministic policy-based tool control, human approval, quotas, audit logs, and reproducible
@@ -129,9 +132,21 @@ uv run pre-commit install
 src/agentgov/        FastAPI app, settings, ORM models, API routes
 migrations/          Alembic migration environment and revisions
 tests/               Async API tests against an isolated SQLite database
-scripts/             Week 1 SDK verification spike
+scripts/             SDK verification spike, tracked-file secret scanner
 docs/                Architecture, roadmap, ADRs, threat model
 ```
+
+## Security, privacy, and compliance
+
+- Never commit credentials. `.env` is git-ignored, and pre-commit/CI run
+  `scripts/check_secrets.py` to block common token patterns and tracked secret files.
+- Running an agent sends prompts and workspace context to the configured model provider. Traces
+  (`.hello-work/trace.jsonl`) and the local database may contain code and model output; treat them
+  as sensitive and keep them git-ignored.
+- **Current limitation:** the local hello-agent demo runs tools on the host without a sandbox
+  (planned week 3). Use only trusted prompts and non-sensitive repositories for now.
+- See [docs/compliance.md](docs/compliance.md) for data flows, license obligations, and
+  provider terms. This documentation is not legal advice.
 
 ## Documentation
 
@@ -139,6 +154,7 @@ docs/                Architecture, roadmap, ADRs, threat model
 - [Roadmap](docs/roadmap.md)
 - [Week 1 SDK notes](docs/notes-week1-sdk.md)
 - [Threat model](docs/security/threat-model.md)
+- [Compliance, privacy and data handling](docs/compliance.md)
 - Architecture decisions: [0001](docs/adr/0001-record-architecture-decisions.md),
   [0002](docs/adr/0002-base-on-openhands-sdk.md),
   [0003](docs/adr/0003-api-stack-and-persistence.md),
@@ -146,4 +162,4 @@ docs/                Architecture, roadmap, ADRs, threat model
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE) · [Third-party notices](THIRD_PARTY_NOTICES.md)

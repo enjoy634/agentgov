@@ -38,3 +38,13 @@ Thumbs.db
 
 # SDK hello-world workspace
 .hello-work/
+
+# Secrets / keys (never commit)
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+id_rsa*
+id_ed25519*
+secrets.json
