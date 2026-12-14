@@ -48,6 +48,12 @@ uv sync --extra agent
 uv run --extra agent python scripts/check_sdk.py
 ```
 
+运行一个最小真实 Agent（需要设置 `LLM_MODEL`、`LLM_API_KEY`，可选 `LLM_BASE_URL`）：
+
+```bash
+uv run --extra agent python examples/hello_agent.py
+```
+
 打开 <http://localhost:8000/docs>，或：
 
 ```bash
@@ -84,6 +90,7 @@ uv run pre-commit install
 
 - [架构](docs/architecture.md)
 - [路线图](docs/roadmap.md)
+- [第 1 周 SDK 笔记](docs/notes-week1-sdk.md)
 - [威胁模型](docs/security/threat-model.md)
 - 架构决策记录：[0001](docs/adr/0001-record-architecture-decisions.md)、
   [0002](docs/adr/0002-base-on-openhands-sdk.md)、

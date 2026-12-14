@@ -35,3 +35,6 @@ Thumbs.db
 
 # Logs
 *.log
+
+# SDK hello-world workspace
+.hello-work/

@@ -28,11 +28,20 @@ tested increment. Checkpoints at the end of weeks 4 and 6 decide what gets cut.
 - [x] Docker Compose definition (not yet verified: Docker unavailable locally)
 - [x] GitHub Actions CI workflow definition
 - [x] ADRs 0001–0004 and threat model draft
-- [x] Week 1 SDK import spike (`scripts/check_sdk.py`)
-- [ ] Read SDK core modules (Agent, Conversation, Event, Workspace) and record notes
+- [x] Core API verified locally: ruff, mypy, 5 pytest cases, `alembic upgrade head` (tables checked), live uvicorn smoke (`/healthz` + project create/list)
+- [x] SDK spike script (`scripts/check_sdk.py`) — the SDK lives in the optional `agent` extra
+- [x] SDK extra installed and `scripts/check_sdk.py` returns 0 (openhands-sdk 1.69.0, openhands-tools 1.69.0)
+- [x] Read SDK docs/examples and record notes in [notes-week1-sdk.md](notes-week1-sdk.md)
+- [ ] Read SDK implementation details for the agent loop, confirmation hooks, and Docker workspace
 - [ ] Run a real hello-world agent against an LLM and save the trace (needs API key)
-- [ ] Manual checkpoint: create project + verify migration via `alembic upgrade head`
 - [ ] Create the GitHub repository and enable branch protection / CI
+
+## Week 1 environment notes
+
+- Local machine: Windows, Python 3.13.13 (managed by uv), no Docker installed.
+- The core gateway installs quickly. The `agent` extra installs hundreds of packages, so it is opt-in
+  and has its own CI job.
+- Docker Compose and the Dockerfile were written but could not be executed locally in Week 1.
 
 ## Notes on metrics
 

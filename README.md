@@ -97,6 +97,12 @@ uv sync --extra agent
 uv run --extra agent python scripts/check_sdk.py
 ```
 
+To run a tiny real agent (needs `LLM_MODEL`, `LLM_API_KEY`, and optionally `LLM_BASE_URL`):
+
+```bash
+uv run --extra agent python examples/hello_agent.py
+```
+
 ## Development
 
 ```bash
@@ -123,6 +129,7 @@ docs/                Architecture, roadmap, ADRs, threat model
 
 - [Architecture](docs/architecture.md)
 - [Roadmap](docs/roadmap.md)
+- [Week 1 SDK notes](docs/notes-week1-sdk.md)
 - [Threat model](docs/security/threat-model.md)
 - Architecture decisions: [0001](docs/adr/0001-record-architecture-decisions.md),
   [0002](docs/adr/0002-base-on-openhands-sdk.md),
