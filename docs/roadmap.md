@@ -34,7 +34,8 @@ tested increment. Checkpoints at the end of weeks 4 and 6 decide what gets cut.
 - [x] Read SDK docs/examples and record notes in [notes-week1-sdk.md](notes-week1-sdk.md)
 - [ ] Read SDK implementation details for the agent loop, confirmation hooks, and Docker workspace
 - [ ] Run a real hello-world agent against an LLM and save the trace (needs API key)
-- [ ] Create the GitHub repository and enable branch protection / CI
+- [x] Create the public GitHub repository (`enjoy634/agentgov`), push `main`, and confirm CI passes (quality + agent-sdk jobs)
+- [ ] Enable branch protection / required status checks on `main`
 
 ## Week 1 environment notes
 

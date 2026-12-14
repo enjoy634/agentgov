@@ -1,5 +1,8 @@
 # AgentGov
 
+[![CI](https://github.com/enjoy634/agentgov/actions/workflows/ci.yml/badge.svg)](https://github.com/enjoy634/agentgov/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+
 **面向代码 Agent 的开源执行治理与评测平台。**
 
 AgentGov 构建在 [OpenHands Software Agent SDK](https://github.com/OpenHands/software-agent-sdk) 之上，

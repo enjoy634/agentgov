@@ -1,5 +1,8 @@
 # AgentGov
 
+[![CI](https://github.com/enjoy634/agentgov/actions/workflows/ci.yml/badge.svg)](https://github.com/enjoy634/agentgov/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+
 **Open-source execution governance and evaluation platform for coding agents.**
 
 AgentGov sits on top of the [OpenHands Software Agent SDK](https://github.com/OpenHands/software-agent-sdk)
