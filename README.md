@@ -148,6 +148,29 @@ docs/                Architecture, roadmap, ADRs, threat model
 - See [docs/compliance.md](docs/compliance.md) for data flows, license obligations, and
   provider terms. This documentation is not legal advice.
 
+## Privacy and security notes for users
+
+- **Keep keys out of the repository.** Put model credentials only in a local `.env` (git-ignored)
+  or the OS credential store, restrict file permissions, and never paste keys into prompts, issues,
+  or commits. If a key was ever exposed, revoke and rotate it at the provider immediately.
+- **Only run trusted tasks for now.** Until the Docker sandbox lands (planned week 3), the agent
+  executes tools on the host with your OS-user privileges and can read local files and environment
+  variables, including `.env`. Do not use it with production credentials, customer data, or
+  untrusted repositories yet.
+- **Treat traces and databases as sensitive.** `.hello-work/trace.jsonl` and local databases may
+  contain code, file paths, prompts, and model output. They are git-ignored; review before sharing
+  and delete them when no longer needed.
+- **Know where data goes.** Prompts, workspace context, and tool observations are sent to the model
+  provider you configure (for example DeepSeek). Check that provider's privacy and retention policy
+  before sending code or personal data. AgentGov itself has no telemetry.
+- **Protect your public identity.** Prefer a pseudonymous GitHub account, commit with the GitHub
+  noreply email, and enable "Keep my email addresses private" plus "Block command line pushes that
+  expose my email". Never commit personal documents, private datasets, or secrets to a public repo.
+- **Evaluate responsibly.** Use public, properly licensed, or synthetic tasks; record dataset
+  provenance and licenses; do not include customer or personal data in public benchmarks.
+- **Report vulnerabilities privately.** Follow [SECURITY.md](SECURITY.md) instead of opening a
+  public issue for a security problem.
+
 ## Documentation
 
 - [Architecture](docs/architecture.md)

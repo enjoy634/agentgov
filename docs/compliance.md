@@ -44,8 +44,10 @@ self-hosted or opt-in, and payload capture should be off by default.
   Review before sharing; do not publish traces from private repositories.
 - If a key is ever exposed (committed, pasted into a chat, shown in a log, or screenshotted), revoke
   and rotate it at the provider immediately. Removing it from a later commit is not sufficient.
-- Git history rewriting was used once to remove a personal email from the initial commits; the
-  GitHub account is configured to keep email private and block pushes that expose it.
+- Commit history was rewritten to remove a personal email and display name; commits now use a
+  pseudonymous author identity and the GitHub noreply email. History rewriting does not remove
+  copies already cloned, forked, or cached by a hosting provider; rotate secrets rather than relying
+  on history edits.
 
 ## Current security limitations (important)
 
@@ -66,6 +68,26 @@ self-hosted or opt-in, and payload capture should be off by default.
 - Model outputs may be subject to the provider's terms. Keep generated traces/outputs separate from
   MIT-licensed source, and review them before redistributing.
 - Evaluation numbers must come from real runs and be reproducible; do not fabricate metrics.
+
+## Checklist for users
+
+Before running AgentGov with real code or data:
+
+- [ ] Store model credentials only in a local `.env` or OS credential store; restrict permissions
+  and never commit or paste them.
+- [ ] Confirm that sending the workspace content to your chosen model provider is allowed by its
+  terms and data policy, and by any agreements covering that code.
+- [ ] Until the Docker sandbox and secret isolation are implemented and reviewed, run only trusted
+  prompts and non-sensitive repositories.
+- [ ] Keep traces, local databases, and logs out of version control; review and delete them when no
+  longer needed.
+- [ ] Use public, synthetic, or properly licensed evaluation data; never include customer or
+  personal data in public runs.
+- [ ] Use a pseudonymous GitHub identity if desired, commit with a noreply address, and enable
+  GitHub's email-privacy and push-blocking settings.
+- [ ] Revoke and rotate any credential that was committed, logged, screenshotted, or pasted into a
+  chat; history rewriting alone is not sufficient.
+- [ ] Report vulnerabilities privately as described in `SECURITY.md`.
 
 ## Other third-party terms
 
