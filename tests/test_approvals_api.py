@@ -131,6 +131,12 @@ async def test_approval_is_created_listed_and_approved(
     assert decided["payload"]["approval_id"] == approval["id"]
     assert decided["payload"]["status"] == "approved"
 
+    audit_logs = (await client.get(f"/api/v1/projects/{project_id}/audit-logs")).json()
+    assert any(
+        entry["action"] == "approval.approved" and entry["resource_id"] == approval["id"]
+        for entry in audit_logs
+    )
+
 
 async def test_reject_approval_records_decision_and_resumes(
     app: FastAPI,

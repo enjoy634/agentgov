@@ -8,6 +8,7 @@ from agentgov.repositories import approvals as repo
 from agentgov.runtime.base import RuntimeNotConfiguredError, SessionBusyError
 from agentgov.runtime.events import RuntimeEvent
 from agentgov.schemas import ApprovalDecisionRequest, ApprovalRead
+from agentgov.services.audit import actor_label, record_audit
 from agentgov.services.sessions import build_runtime_spec
 
 router = APIRouter(prefix="/projects/{project_id}/approvals", tags=["approvals"])
@@ -53,7 +54,7 @@ async def _decide(
     decision: ApprovalStatus,
     reason: str | None,
 ) -> ApprovalRead:
-    actor = principal.api_key_id or ("admin" if principal.is_admin else "unknown")
+    actor = actor_label(principal.api_key_id, is_admin=principal.is_admin)
     runtime_reason = reason or (
         "Rejected by operator" if decision is ApprovalStatus.REJECTED else None
     )
@@ -76,6 +77,19 @@ async def _decide(
                 status_code=status.HTTP_409_CONFLICT,
                 detail="Approval has already been decided.",
             )
+        await record_audit(
+            db,
+            project_id=project_id,
+            actor=actor,
+            action=f"approval.{decision.value}",
+            resource_type="approval",
+            resource_id=approval_id,
+            details={
+                "session_id": approval.session_id,
+                "status": decision.value,
+                "reason": runtime_reason,
+            },
+        )
         await db.commit()
         await db.refresh(updated)
         result = ApprovalRead.model_validate(updated)

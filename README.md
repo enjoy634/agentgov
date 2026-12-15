@@ -13,9 +13,9 @@ and adds the layer teams need before letting agents touch real repositories: pro
 deterministic policy-based tool control, human approval, quotas, audit logs, and reproducible
 evaluation.
 
-> **Status:** Week 3 in progress: project-scoped API keys and RBAC are implemented. Policy engine,
-> approvals, quotas, audit logs, and the Docker sandbox are next; see [docs/roadmap.md](docs/roadmap.md).
-> Nothing in this README claims behavior that is not implemented.
+> **Status:** Week 3 in progress: API keys/RBAC, policy rules, runtime enforcement, approvals,
+> quotas, and audit logs are implemented. Docker sandbox integration is next; see
+> [docs/roadmap.md](docs/roadmap.md). Nothing in this README claims behavior that is not implemented.
 
 ## Why AgentGov
 
@@ -30,8 +30,8 @@ evaluation.
 
 - FastAPI service with `/healthz` and `/readyz` (database check).
 - `POST /api/v1/projects` and `GET /api/v1/projects` persisted with SQLAlchemy async ORM.
-- Alembic migrations for `projects`, `sessions`, `session_events`, `api_keys`, `policy_rules`, and
-  `approvals`.
+- Alembic migrations for `projects`, `sessions`, `session_events`, `api_keys`, `policy_rules`,
+  `approvals`, and `audit_logs`, plus project quota and session usage columns.
 - Session API under `/api/v1/projects/{project_id}/sessions`: create/list/get, send message, stop,
   event history (`/events`), and an SSE stream (`/stream`) with `Last-Event-ID` replay.
 - Project-scoped API keys with `viewer` / `member` / `owner` roles; keys are hashed at rest and the
@@ -44,13 +44,20 @@ evaluation.
   Approval requests and decisions are persisted and emitted as session events; a real SDK smoke
   test verified deny handling and an approve → resume → finish round trip. (Approval granularity is
   one pending batch, matching the SDK's confirmation API.)
+- Project quotas: owner-configurable `max_sessions`, `max_concurrent_sessions`, `max_tokens`, and
+  `max_cost_usd` (`GET`/`PATCH` `/api/v1/projects/{project_id}/quota`). Session creation and run
+  starts return 429 when a limit is exceeded. SDK token/cost metrics are collected after each run
+  into session records and `usage` events; token/cost checks happen before a run starts.
+- Append-only audit log (`audit_logs`): project creation, API-key create/revoke, policy-rule
+  create/update/delete, quota updates, and approval decisions are recorded and readable by owners
+  via `GET /api/v1/projects/{project_id}/audit-logs`.
 - Runtime adapter over the OpenHands SDK (local worker threads, ordered event/status delivery) plus a
   deterministic fake backend for tests (`AGENTGOV_RUNTIME_BACKEND=fake`).
 - Docker Compose (PostgreSQL + API) and GitHub Actions CI.
 - `scripts/check_sdk.py` to verify the OpenHands SDK is importable and exposes the tools we build on.
 
-Planned (tracked in [docs/roadmap.md](docs/roadmap.md)): quotas and audit logs, evaluation runner,
-observability, web console.
+Planned (tracked in [docs/roadmap.md](docs/roadmap.md)): Docker sandbox integration, evaluation
+runner, observability, web console.
 
 ## Architecture (target)
 

@@ -62,6 +62,18 @@ class SessionEventRecorder:
 
     async def record_event(self, session_id: str, event: RuntimeEvent) -> None:
         async with self._session_factory() as db:
+            if event.kind == "usage":
+                session = await db.get(Session, session_id)
+                if session is not None:
+                    prompt = event.payload.get("prompt_tokens")
+                    completion = event.payload.get("completion_tokens")
+                    cost = event.payload.get("cost_usd")
+                    if isinstance(prompt, (int, float)):
+                        session.prompt_tokens = max(session.prompt_tokens, int(prompt))
+                    if isinstance(completion, (int, float)):
+                        session.completion_tokens = max(session.completion_tokens, int(completion))
+                    if isinstance(cost, (int, float)):
+                        session.cost_usd = max(session.cost_usd, float(cost))
             if event.kind == "approval_required":
                 session = await db.get(Session, session_id)
                 if session is not None:

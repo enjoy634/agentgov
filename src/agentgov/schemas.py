@@ -42,6 +42,9 @@ class SessionRead(BaseModel):
     sdk_conversation_id: str | None
     created_at: datetime
     updated_at: datetime
+    prompt_tokens: int
+    completion_tokens: int
+    cost_usd: float
 
 
 class SessionEventRead(BaseModel):
@@ -157,3 +160,31 @@ class ApprovalRead(BaseModel):
 
 class ApprovalDecisionRequest(BaseModel):
     reason: str | None = Field(default=None, max_length=2000)
+
+
+class ProjectQuotaRead(BaseModel):
+    project_id: str
+    max_sessions: int | None
+    max_concurrent_sessions: int | None
+    max_tokens: int | None
+    max_cost_usd: float | None
+
+
+class ProjectQuotaUpdate(BaseModel):
+    max_sessions: int | None = Field(default=None, ge=0)
+    max_concurrent_sessions: int | None = Field(default=None, ge=0)
+    max_tokens: int | None = Field(default=None, ge=0)
+    max_cost_usd: float | None = Field(default=None, ge=0)
+
+
+class AuditLogRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    project_id: str | None
+    actor: str
+    action: str
+    resource_type: str
+    resource_id: str | None
+    details: dict[str, Any]
+    created_at: datetime

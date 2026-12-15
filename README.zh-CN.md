@@ -12,8 +12,8 @@ AgentGov 构建在 [OpenHands Software Agent SDK](https://github.com/OpenHands/s
 补齐团队让 Agent 接触真实仓库前所需要的平台能力：项目隔离、基于确定性策略的工具控制、人工审批、
 配额、审计日志，以及可复现的评测对比。
 
-> **当前状态：第 3 周进行中**，项目级 API Key 与 RBAC 已实现；策略引擎、审批、配额、审计与 Docker
-> 沙箱是下一步，详见 [docs/roadmap.md](docs/roadmap.md)。本文档不声称任何尚未实现的能力。
+> **当前状态：第 3 周进行中**：API Key / RBAC、策略规则、runtime 强制执行、审批、配额与审计日志
+> 已实现；Docker 沙箱是下一步，详见 [docs/roadmap.md](docs/roadmap.md)。本文档不声称任何尚未实现的能力。
 
 ## 为什么做这个项目
 
@@ -25,7 +25,8 @@ AgentGov 构建在 [OpenHands Software Agent SDK](https://github.com/OpenHands/s
 
 - FastAPI 服务：`/healthz`、`/readyz`（含数据库检查）。
 - `POST /api/v1/projects`、`GET /api/v1/projects`，SQLAlchemy 异步 ORM 持久化。
-- Alembic 迁移（`projects`、`sessions`、`session_events`、`api_keys`、`policy_rules`、`approvals`）。
+- Alembic 迁移（`projects`、`sessions`、`session_events`、`api_keys`、`policy_rules`、`approvals`、
+  `audit_logs`，以及项目配额与会话用量字段）。
 - 会话 API（`/api/v1/projects/{project_id}/sessions`）：创建、列表、详情、发送消息、停止；
   `/events` 查询历史事件，`/stream` 提供 SSE 事件流并支持 `Last-Event-ID` 断点回放。
 - 项目级 API Key（`viewer` / `member` / `owner` 角色）：只保存哈希、原始 Key 仅展示一次；管理员 Key
@@ -36,12 +37,17 @@ AgentGov 构建在 [OpenHands Software Agent SDK](https://github.com/OpenHands/s
 - 批级审批流（`/api/v1/projects/{project_id}/approvals`）：列表、详情、批准、拒绝；审批请求与
   决定会持久化并写入会话事件。真实 SDK 冒烟已验证拒绝与“批准 → 恢复 → 完成”全流程
   （审批粒度为一个待执行批次，与 SDK confirmation API 一致）。
+- 项目配额：owner 可配置 `max_sessions`、`max_concurrent_sessions`、`max_tokens`、
+  `max_cost_usd`（`GET`/`PATCH /api/v1/projects/{project_id}/quota`）；创建会话或启动运行时
+  超限返回 429。每次运行后从 SDK 指标采集 token/成本写入会话与 `usage` 事件；token/成本在运行前检查。
+- 只追加审计日志（`audit_logs`）：记录项目创建、API Key 创建/撤销、策略规则增删改、配额更新、
+  审批决定；owner 可通过 `GET /api/v1/projects/{project_id}/audit-logs` 查看。
 - OpenHands SDK runtime 适配层（本地工作线程、事件/状态有序投递）与确定性 fake 后端
   （测试用 `AGENTGOV_RUNTIME_BACKEND=fake`）。
 - Docker Compose（PostgreSQL + API）与 GitHub Actions CI。
 - `scripts/check_sdk.py`：验证 OpenHands SDK 可导入且提供所需工具。
 
-计划中（见 [docs/roadmap.md](docs/roadmap.md)）：配额与审计、评测 Runner、可观测性、Web 控制台。
+计划中（见 [docs/roadmap.md](docs/roadmap.md)）：Docker 沙箱集成、评测 Runner、可观测性、Web 控制台。
 
 ## 快速开始
 

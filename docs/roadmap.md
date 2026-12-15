@@ -144,8 +144,12 @@ Week 3 acceptance: dangerous calls blocked; approval end-to-end; 403 on cross-pr
 
 ### Day 4 — Quotas and audit log
 
-- [ ] Add quota limits (session count/concurrency/token/cost) with enforcement and tests.
-- [ ] Add an append-only audit log for auth, policy, approval, and admin actions; tests.
+- [x] Add quota limits (max sessions, concurrent sessions, tokens, cost) with owner `GET`/`PATCH`
+  `/quota`, usage captured from SDK metrics into session records and `usage` events, and 429
+  enforcement at session creation and before a run starts; tests (2026-12-15).
+- [x] Add an append-only audit log for project creation, API-key lifecycle, policy rules, quota
+  updates, and approval decisions, with an owner-only read API; tests (43 tests passing).
+  Real SDK smoke confirmed token/cost capture and a 429 quota block.
 - Commit scope: `feat(governance): ...`.
 
 ### Day 5 — Docker sandbox integration and weekly close

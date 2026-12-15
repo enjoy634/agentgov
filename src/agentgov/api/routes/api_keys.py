@@ -9,6 +9,7 @@ from agentgov.models import Project
 from agentgov.repositories import api_keys as repo
 from agentgov.schemas import ApiKeyCreate, ApiKeyCreated, ApiKeyRead
 from agentgov.security.tokens import generate_api_key
+from agentgov.services.audit import actor_label, record_audit
 
 router = APIRouter(prefix="/projects/{project_id}/api-keys", tags=["api-keys"])
 DbSession = Annotated[AsyncSession, Depends(get_db)]
@@ -36,6 +37,15 @@ async def create_api_key(
         name=payload.name,
         role=payload.role.value,
         raw_key=raw_key,
+    )
+    await record_audit(
+        db,
+        project_id=project_id,
+        actor=actor_label(_access.api_key_id, is_admin=_access.is_admin),
+        action="api_key.create",
+        resource_type="api_key",
+        resource_id=key.id,
+        details={"name": key.name, "role": key.role, "key_prefix": key.key_prefix},
     )
     await db.commit()
     await db.refresh(key)
@@ -79,6 +89,15 @@ async def revoke_api_key(
     if key is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="API key not found.")
     await repo.revoke_api_key(db, key=key)
+    await record_audit(
+        db,
+        project_id=project_id,
+        actor=actor_label(_access.api_key_id, is_admin=_access.is_admin),
+        action="api_key.revoke",
+        resource_type="api_key",
+        resource_id=key.id,
+        details={"name": key.name, "role": key.role, "key_prefix": key.key_prefix},
+    )
     await db.commit()
     await db.refresh(key)
     return ApiKeyRead.model_validate(key)

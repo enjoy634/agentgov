@@ -22,7 +22,9 @@ from agentgov.schemas import (
     SessionEventRead,
     SessionRead,
 )
+from agentgov.services.audit import actor_label, record_audit
 from agentgov.services.events import stream_session_events
+from agentgov.services.quotas import QuotaExceededError, enforce_run_start, enforce_session_creation
 from agentgov.services.sessions import build_runtime_spec
 
 router = APIRouter(prefix="/projects/{project_id}/sessions", tags=["sessions"])
@@ -40,17 +42,30 @@ async def create_session(
     payload: SessionCreate,
     request: Request,
     db: DbSession,
-    _access: ProjectMember,
+    access: ProjectMember,
 ) -> SessionRead:
     project = await db.get(Project, project_id)
     if project is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Project not found.")
+    try:
+        await enforce_session_creation(db, project=project)
+    except QuotaExceededError as exc:
+        raise HTTPException(status_code=status.HTTP_429_TOO_MANY_REQUESTS, detail=str(exc)) from exc
 
     session = await repo.create_session(db, project_id=project_id, title=payload.title)
     workspace_root = Path(request.app.state.settings.workspace_root)
     workspace_dir = (workspace_root / session.id).resolve()
     workspace_dir.mkdir(parents=True, exist_ok=True)
     session.workspace_dir = str(workspace_dir)
+    await record_audit(
+        db,
+        project_id=project_id,
+        actor=actor_label(access.api_key_id, is_admin=access.is_admin),
+        action="session.create",
+        resource_type="session",
+        resource_id=session.id,
+        details={"title": session.title},
+    )
     await db.commit()
     await db.refresh(session)
     return SessionRead.model_validate(session)
@@ -107,6 +122,15 @@ async def send_message(
                 status_code=status.HTTP_409_CONFLICT,
                 detail="Session is waiting for approval.",
             )
+        project = await db.get(Project, project_id)
+        if project is None:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Project not found.")
+        try:
+            await enforce_run_start(db, project=project, session=session)
+        except QuotaExceededError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS, detail=str(exc)
+            ) from exc
         spec = build_runtime_spec(session.id, session.workspace_dir, settings)
 
     try:

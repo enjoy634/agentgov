@@ -9,6 +9,7 @@ from agentgov.api.deps import get_db
 from agentgov.models import Project
 from agentgov.repositories import policy_rules as repo
 from agentgov.schemas import PolicyRuleCreate, PolicyRuleRead, PolicyRuleUpdate
+from agentgov.services.audit import actor_label, record_audit
 
 router = APIRouter(prefix="/projects/{project_id}/policy-rules", tags=["policy"])
 DbSession = Annotated[AsyncSession, Depends(get_db)]
@@ -39,6 +40,21 @@ async def create_policy_rule(
             priority=payload.priority,
             conditions=payload.conditions.model_dump(exclude_none=True),
             enabled=payload.enabled,
+        )
+        await record_audit(
+            db,
+            project_id=project_id,
+            actor=actor_label(_access.api_key_id, is_admin=_access.is_admin),
+            action="policy_rule.create",
+            resource_type="policy_rule",
+            resource_id=rule.id,
+            details={
+                "name": rule.name,
+                "tool": rule.tool,
+                "effect": rule.effect,
+                "priority": rule.priority,
+                "conditions": rule.conditions,
+            },
         )
         await db.commit()
     except IntegrityError as exc:
@@ -96,6 +112,15 @@ async def update_policy_rule(
     if payload.enabled is not None:
         rule.enabled = payload.enabled
     try:
+        await record_audit(
+            db,
+            project_id=project_id,
+            actor=actor_label(_access.api_key_id, is_admin=_access.is_admin),
+            action="policy_rule.update",
+            resource_type="policy_rule",
+            resource_id=rule.id,
+            details=payload.model_dump(exclude_unset=True, mode="json"),
+        )
         await db.commit()
     except IntegrityError as exc:
         await db.rollback()
@@ -122,5 +147,14 @@ async def delete_policy_rule(
     if rule is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Policy rule not found.")
     await db.delete(rule)
+    await record_audit(
+        db,
+        project_id=project_id,
+        actor=actor_label(_access.api_key_id, is_admin=_access.is_admin),
+        action="policy_rule.delete",
+        resource_type="policy_rule",
+        resource_id=rule_id,
+        details={"name": rule.name},
+    )
     await db.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)

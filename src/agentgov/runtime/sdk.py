@@ -161,8 +161,15 @@ class LocalSdkRuntime:
             if runner is None:
                 runner = _SessionRunner(spec=spec)
                 self._sessions[spec.session_id] = runner
+            if (
+                runner.thread is not None
+                and runner.thread.is_alive()
+                and not runner.awaiting_approval
+            ):
+                raise SessionBusyError(f"Session {spec.session_id} is already running.")
             runner.stop_requested = False
             runner.awaiting_approval = False
+            runner.thread = None
         self._start_thread(runner, text=None, reject_reason=None)
 
     async def reject_pending(self, spec: SessionRuntimeSpec, reason: str) -> None:
@@ -172,8 +179,15 @@ class LocalSdkRuntime:
             if runner is None:
                 runner = _SessionRunner(spec=spec)
                 self._sessions[spec.session_id] = runner
+            if (
+                runner.thread is not None
+                and runner.thread.is_alive()
+                and not runner.awaiting_approval
+            ):
+                raise SessionBusyError(f"Session {spec.session_id} is already running.")
             runner.stop_requested = False
             runner.awaiting_approval = False
+            runner.thread = None
         self._start_thread(runner, text=None, reject_reason=reason)
 
     def _run_worker(
@@ -212,6 +226,7 @@ class LocalSdkRuntime:
         session_id = runner.spec.session_id
         for _ in range(_MAX_POLICY_CYCLES):
             conversation.run()
+            self._emit_usage_if_available(conversation, session_id)
             if self._execution_status(conversation) != "waiting_for_confirmation":
                 self._enqueue_status(
                     session_id, self._resolve_status(conversation, runner.stop_requested)
@@ -280,6 +295,7 @@ class LocalSdkRuntime:
                     }
                     for action, decision in evaluations
                 ]
+                runner.awaiting_approval = True
                 self._enqueue_event(
                     session_id,
                     RuntimeEvent(
@@ -291,7 +307,6 @@ class LocalSdkRuntime:
                         },
                     ),
                 )
-                runner.awaiting_approval = True
                 self._enqueue_status(session_id, SessionStatus.WAITING_FOR_CONFIRMATION.value)
                 return
 
@@ -299,6 +314,27 @@ class LocalSdkRuntime:
             # which is the SDK's implicit-confirmation path for the pending batch.
 
         raise RuntimeError(f"Policy confirmation loop exceeded {_MAX_POLICY_CYCLES} iterations.")
+
+    def _emit_usage_if_available(self, conversation: Any, session_id: str) -> None:
+        stats = getattr(conversation, "conversation_stats", None)
+        if stats is None:
+            return
+        try:
+            metrics = stats.get_combined_metrics()
+            token_usage = metrics.accumulated_token_usage
+            payload = {
+                "model": str(getattr(metrics, "model_name", "")),
+                "prompt_tokens": int(getattr(token_usage, "prompt_tokens", 0) or 0),
+                "completion_tokens": int(getattr(token_usage, "completion_tokens", 0) or 0),
+                "cost_usd": float(getattr(metrics, "accumulated_cost", 0.0) or 0.0),
+            }
+        except Exception:
+            logger.exception("could not read usage metrics for session %s", session_id)
+            return
+        self._enqueue_event(
+            session_id,
+            RuntimeEvent(kind="usage", source="platform", payload=payload),
+        )
 
     @staticmethod
     def _execution_status(conversation: Any) -> str | None:
