@@ -1,6 +1,7 @@
 from functools import lru_cache
+from typing import Literal
 
-from pydantic import Field
+from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -20,6 +21,24 @@ class Settings(BaseSettings):
     auto_create_tables: bool = True
     log_level: str = "INFO"
     cors_origins: list[str] = Field(default_factory=list)
+    runtime_backend: Literal["sdk", "fake"] = "sdk"
+    workspace_root: str = "./data/workspaces"
+    state_root: str = "./data/sessions"
+
+
+class LlmSettings(BaseSettings):
+    """Model credentials for the OpenHands SDK runtime, read from the same .env file."""
+
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_file_encoding="utf-8",
+        extra="ignore",
+        populate_by_name=True,
+    )
+
+    model: str | None = Field(default=None, validation_alias="LLM_MODEL")
+    api_key: SecretStr | None = Field(default=None, validation_alias="LLM_API_KEY")
+    base_url: str | None = Field(default=None, validation_alias="LLM_BASE_URL")
 
 
 @lru_cache

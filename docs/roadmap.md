@@ -77,8 +77,12 @@ survive a gateway restart.
 
 ### Day 3 — Runtime adapter
 
-- [ ] Add an internal runtime adapter over the OpenHands SDK using conversation callbacks.
-- [ ] Normalize SDK events into our event payloads; provide a fake runtime for API tests.
+- [x] Add an internal runtime adapter over the OpenHands SDK using conversation callbacks
+  (2026-12-15). Worker-thread execution, ordered event/status pump, lazy SDK import, and
+  `delete_on_close=False` to preserve persisted conversations.
+- [x] Normalize SDK events into our event payloads; provide a fake runtime for API tests
+  (11 tests passing; real SDK smoke with DeepSeek created `NOTES.txt` = `hello` and persisted
+  `base_state.json` + `events/`).
 - Commit scope: `feat(runtime): ...`.
 
 ### Day 4 — Session API and SSE
