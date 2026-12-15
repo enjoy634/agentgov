@@ -13,8 +13,9 @@ and adds the layer teams need before letting agents touch real repositories: pro
 deterministic policy-based tool control, human approval, quotas, audit logs, and reproducible
 evaluation.
 
-> **Status:** Week 1 scaffold. The API surface is small on purpose and grows each week; see
-> [docs/roadmap.md](docs/roadmap.md). Nothing in this README claims behavior that is not implemented.
+> **Status:** Week 2 Runtime MVP complete (sessions, SSE, OpenHands runtime adapter). Governance and
+> evaluation are next; see [docs/roadmap.md](docs/roadmap.md). Nothing in this README claims behavior
+> that is not implemented.
 
 ## Why AgentGov
 
@@ -188,6 +189,7 @@ docs/                Architecture, roadmap, ADRs, threat model
 - [Architecture](docs/architecture.md)
 - [Roadmap](docs/roadmap.md)
 - [Week 1 SDK notes](docs/notes-week1-sdk.md)
+- [Week 2 summary](docs/week2-summary.md)
 - [Threat model](docs/security/threat-model.md)
 - [Compliance, privacy and data handling](docs/compliance.md)
 - Architecture decisions: [0001](docs/adr/0001-record-architecture-decisions.md),

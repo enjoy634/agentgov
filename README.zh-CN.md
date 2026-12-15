@@ -12,8 +12,8 @@ AgentGov 构建在 [OpenHands Software Agent SDK](https://github.com/OpenHands/s
 补齐团队让 Agent 接触真实仓库前所需要的平台能力：项目隔离、基于确定性策略的工具控制、人工审批、
 配额、审计日志，以及可复现的评测对比。
 
-> **当前状态：第 1 周脚手架。** 接口刻意保持很小，按周迭代；详见 [docs/roadmap.md](docs/roadmap.md)。
-> 本文档不声称任何尚未实现的能力。
+> **当前状态：第 2 周 Runtime MVP 已完成**（会话、SSE、OpenHands runtime 适配层）。下一步是治理与评测；
+> 详见 [docs/roadmap.md](docs/roadmap.md)。本文档不声称任何尚未实现的能力。
 
 ## 为什么做这个项目
 
@@ -139,6 +139,7 @@ uv run pre-commit install
 - [架构](docs/architecture.md)
 - [路线图](docs/roadmap.md)
 - [第 1 周 SDK 笔记](docs/notes-week1-sdk.md)
+- [第 2 周总结](docs/week2-summary.md)
 - [威胁模型](docs/security/threat-model.md)
 - [合规、隐私与数据处理](docs/compliance.md)
 - 架构决策记录：[0001](docs/adr/0001-record-architecture-decisions.md)、

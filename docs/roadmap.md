@@ -55,6 +55,8 @@ tested increment. Checkpoints at the end of weeks 4 and 6 decide what gets cut.
 
 ## Week 2 (Runtime MVP) — daily checklist
 
+**Status: complete (accelerated, 2026-12-15).** See [week2-summary.md](week2-summary.md).
+
 Week 2 acceptance: create, stream, and stop a session through the API; session metadata and events
 survive a gateway restart.
 
@@ -96,10 +98,13 @@ survive a gateway restart.
 
 ### Day 5 — Integration, restart, and weekly close
 
-- [ ] Add an end-to-end test proving session metadata and events survive a gateway restart.
-- [ ] Run a real SDK smoke test if useful, record tokens/cost, and update this checklist.
-- [ ] Update docs (README/architecture if behavior changed), keep CI green, write a short weekly
-  summary in the PR or commit message.
+- [x] Add an end-to-end test proving session metadata and events survive a gateway restart
+  (2026-12-15; 19 tests passing).
+- [x] Run real SDK smokes: runtime-level and HTTP API-level sessions with DeepSeek finished and wrote
+  their files; live SSE replay with `Last-Event-ID` verified. Token/cost is not exposed by the
+  session API yet and is deferred to the observability work.
+- [x] Update docs (README, [week2-summary.md](week2-summary.md)), keep CI green, record the weekly
+  summary.
 
 ## Notes on metrics
 
