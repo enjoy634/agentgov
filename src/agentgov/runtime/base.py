@@ -1,6 +1,6 @@
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
-from typing import Protocol
+from typing import Any, Protocol
 
 from agentgov.runtime.events import RuntimeEvent
 
@@ -15,6 +15,16 @@ class SessionRuntimeSpec:
     session_id: str
     workspace_dir: str
     persistence_root: str
+
+
+@dataclass(frozen=True, slots=True)
+class PendingAction:
+    """One tool call awaiting a policy decision or human approval."""
+
+    action_id: str
+    tool_name: str
+    action: dict[str, Any]
+    summary: str | None = None
 
 
 class RuntimeNotConfiguredError(RuntimeError):
@@ -33,5 +43,9 @@ class Runtime(Protocol):
     async def send_message(self, spec: SessionRuntimeSpec, text: str) -> None: ...
 
     async def stop(self, session_id: str) -> None: ...
+
+    async def resume(self, spec: SessionRuntimeSpec) -> None: ...
+
+    async def reject_pending(self, spec: SessionRuntimeSpec, reason: str) -> None: ...
 
     async def aclose(self) -> None: ...

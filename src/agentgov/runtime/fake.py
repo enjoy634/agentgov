@@ -35,5 +35,31 @@ class FakeRuntime:
     async def stop(self, session_id: str) -> None:
         await self._status_callback(session_id, SessionStatus.STOPPED.value)
 
+    async def resume(self, spec: SessionRuntimeSpec) -> None:
+        session_id = spec.session_id
+        await self._status_callback(session_id, SessionStatus.RUNNING.value)
+        await self._event_callback(
+            session_id,
+            RuntimeEvent(
+                kind="message",
+                source="agent",
+                payload={"text": "Approval granted; resuming."},
+            ),
+        )
+        await self._status_callback(session_id, SessionStatus.FINISHED.value)
+
+    async def reject_pending(self, spec: SessionRuntimeSpec, reason: str) -> None:
+        session_id = spec.session_id
+        await self._status_callback(session_id, SessionStatus.RUNNING.value)
+        await self._event_callback(
+            session_id,
+            RuntimeEvent(
+                kind="message",
+                source="agent",
+                payload={"text": f"Action rejected: {reason}"},
+            ),
+        )
+        await self._status_callback(session_id, SessionStatus.FINISHED.value)
+
     async def aclose(self) -> None:
         return None

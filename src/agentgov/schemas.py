@@ -139,3 +139,21 @@ class PolicyRuleRead(BaseModel):
     enabled: bool
     created_at: datetime
     updated_at: datetime
+
+
+class ApprovalRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    project_id: str
+    session_id: str
+    status: str
+    actions: list[dict[str, Any]]
+    reason: str | None
+    created_at: datetime
+    decided_at: datetime | None
+    decided_by: str | None
+
+
+class ApprovalDecisionRequest(BaseModel):
+    reason: str | None = Field(default=None, max_length=2000)

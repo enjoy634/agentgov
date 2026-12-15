@@ -13,7 +13,6 @@ from agentgov.repositories import sessions as repo
 from agentgov.runtime.base import (
     RuntimeNotConfiguredError,
     SessionBusyError,
-    SessionRuntimeSpec,
     UnknownSessionError,
 )
 from agentgov.schemas import (
@@ -24,22 +23,10 @@ from agentgov.schemas import (
     SessionRead,
 )
 from agentgov.services.events import stream_session_events
+from agentgov.services.sessions import build_runtime_spec
 
 router = APIRouter(prefix="/projects/{project_id}/sessions", tags=["sessions"])
 DbSession = Annotated[AsyncSession, Depends(get_db)]
-
-
-def _session_spec(
-    session_id: str, workspace_dir: str | None, settings: object
-) -> SessionRuntimeSpec:
-    workspace_root = Path(getattr(settings, "workspace_root", "./data/workspaces"))
-    state_root = str(getattr(settings, "state_root", "./data/sessions"))
-    workspace = workspace_dir or str((workspace_root / session_id).resolve())
-    return SessionRuntimeSpec(
-        session_id=session_id,
-        workspace_dir=workspace,
-        persistence_root=state_root,
-    )
 
 
 @router.post(
@@ -115,7 +102,12 @@ async def send_message(
         session = await repo.get_session(db, project_id=project_id, session_id=session_id)
         if session is None:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Session not found.")
-        spec = _session_spec(session.id, session.workspace_dir, settings)
+        if session.status == SessionStatus.WAITING_FOR_CONFIRMATION.value:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Session is waiting for approval.",
+            )
+        spec = build_runtime_spec(session.id, session.workspace_dir, settings)
 
     try:
         await request.app.state.runtime.send_message(spec, payload.text)

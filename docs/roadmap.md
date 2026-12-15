@@ -134,9 +134,12 @@ Week 3 acceptance: dangerous calls blocked; approval end-to-end; 403 on cross-pr
 
 ### Day 3 — Approval flow and runtime enforcement
 
-- [ ] Persist approval requests/decisions; add approve/reject endpoints and status events.
-- [ ] Enforce policy before tool execution in the runtime; test blocked dangerous calls and an
-  approval round trip end-to-end.
+- [x] Persist approval requests/decisions; add list/get/approve/reject endpoints and status events
+  (2026-12-15). Approvals are batch-level, matching the SDK confirmation granularity; decisions are
+  recorded as session events (`approval_decided`).
+- [x] Enforce policy before tool execution in the runtime; tests cover policy allow/deny and an
+  approval round trip (37 tests passing). Real SDK HTTP smoke: deny produced `policy_denied` and
+  `finished`; a `require_approval` tool batch paused, was approved, executed, and finished.
 - Commit scope: `feat(approvals): ...`.
 
 ### Day 4 — Quotas and audit log

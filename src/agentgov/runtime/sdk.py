@@ -5,15 +5,17 @@ import contextlib
 import logging
 import threading
 import uuid
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
 from agentgov.config import LlmSettings
-from agentgov.models import SessionStatus
+from agentgov.models import PolicyEffect, PolicyRule, SessionStatus
+from agentgov.policy.engine import PolicyDecision, evaluate_policy
 from agentgov.runtime.base import (
     EventCallback,
+    PendingAction,
     RuntimeNotConfiguredError,
     SessionBusyError,
     SessionRuntimeSpec,
@@ -25,6 +27,9 @@ from agentgov.runtime.events import RuntimeEvent, from_sdk_event
 logger = logging.getLogger(__name__)
 
 ConversationFactory = Callable[[SessionRuntimeSpec, Callable[[Any], None]], Any]
+PolicyProvider = Callable[[str], Awaitable[Sequence[PolicyRule]]]
+
+_MAX_POLICY_CYCLES = 100
 
 
 @dataclass(slots=True)
@@ -48,6 +53,7 @@ class _SessionRunner:
     conversation: Any | None = None
     thread: threading.Thread | None = None
     stop_requested: bool = False
+    awaiting_approval: bool = False
 
 
 class LocalSdkRuntime:
@@ -56,6 +62,12 @@ class LocalSdkRuntime:
     Events and status changes are marshalled onto the event loop that created the
     runtime and delivered in order through a single pump task. The SDK imports are
     lazy so the core gateway and the fake runtime work without the ``agent`` extra.
+
+    When a ``policy_provider`` is configured, the runtime sets the SDK confirmation
+    policy to ``AlwaysConfirm`` and drives every tool batch through our deterministic
+    policy evaluator: denied batches are rejected, allowed batches are implicitly
+    confirmed, and batches needing approval emit an ``approval_required`` event and
+    wait for an explicit ``resume``/``reject_pending`` call.
     """
 
     def __init__(
@@ -65,11 +77,13 @@ class LocalSdkRuntime:
         *,
         llm_settings: LlmSettings | None = None,
         conversation_factory: ConversationFactory | None = None,
+        policy_provider: PolicyProvider | None = None,
     ) -> None:
         self._event_callback = event_callback
         self._status_callback = status_callback
         self._llm_settings = llm_settings or LlmSettings()
         self._factory = conversation_factory
+        self._policy_provider = policy_provider
         self._loop = asyncio.get_running_loop()
         self._items: asyncio.Queue[_QueueItem] = asyncio.Queue()
         self._pump_task: asyncio.Task[None] = asyncio.create_task(self._pump())
@@ -101,7 +115,7 @@ class LocalSdkRuntime:
     def _sdk_configured(self) -> bool:
         return bool(self._llm_settings.model and self._llm_settings.api_key is not None)
 
-    async def send_message(self, spec: SessionRuntimeSpec, text: str) -> None:
+    def _check_runtime_ready(self) -> None:
         if self._closed:
             raise RuntimeError("runtime is closed")
         if self._factory is None and not self._sdk_configured():
@@ -109,24 +123,65 @@ class LocalSdkRuntime:
                 "LLM_MODEL and LLM_API_KEY must be configured for the SDK runtime."
             )
 
+    def _start_thread(
+        self,
+        runner: _SessionRunner,
+        *,
+        text: str | None,
+        reject_reason: str | None,
+    ) -> None:
         with self._lock:
-            runner = self._sessions.get(spec.session_id)
-            if runner is None:
-                runner = _SessionRunner(spec=spec)
-                self._sessions[spec.session_id] = runner
             if runner.thread is not None and runner.thread.is_alive():
-                raise SessionBusyError(f"Session {spec.session_id} is already running.")
-            runner.stop_requested = False
+                raise SessionBusyError(f"Session {runner.spec.session_id} is already running.")
             thread = threading.Thread(
-                target=self._run,
-                args=(runner, text),
-                name=f"agentgov-session-{spec.session_id[:8]}",
+                target=self._run_worker,
+                args=(runner, text, reject_reason),
+                name=f"agentgov-session-{runner.spec.session_id[:8]}",
                 daemon=True,
             )
             runner.thread = thread
         thread.start()
 
-    def _run(self, runner: _SessionRunner, text: str) -> None:
+    async def send_message(self, spec: SessionRuntimeSpec, text: str) -> None:
+        self._check_runtime_ready()
+        with self._lock:
+            runner = self._sessions.get(spec.session_id)
+            if runner is None:
+                runner = _SessionRunner(spec=spec)
+                self._sessions[spec.session_id] = runner
+            if runner.awaiting_approval:
+                raise SessionBusyError(f"Session {spec.session_id} is waiting for approval.")
+            runner.stop_requested = False
+        self._start_thread(runner, text=text, reject_reason=None)
+
+    async def resume(self, spec: SessionRuntimeSpec) -> None:
+        self._check_runtime_ready()
+        with self._lock:
+            runner = self._sessions.get(spec.session_id)
+            if runner is None:
+                runner = _SessionRunner(spec=spec)
+                self._sessions[spec.session_id] = runner
+            runner.stop_requested = False
+            runner.awaiting_approval = False
+        self._start_thread(runner, text=None, reject_reason=None)
+
+    async def reject_pending(self, spec: SessionRuntimeSpec, reason: str) -> None:
+        self._check_runtime_ready()
+        with self._lock:
+            runner = self._sessions.get(spec.session_id)
+            if runner is None:
+                runner = _SessionRunner(spec=spec)
+                self._sessions[spec.session_id] = runner
+            runner.stop_requested = False
+            runner.awaiting_approval = False
+        self._start_thread(runner, text=None, reject_reason=reason)
+
+    def _run_worker(
+        self,
+        runner: _SessionRunner,
+        text: str | None,
+        reject_reason: str | None,
+    ) -> None:
         session_id = runner.spec.session_id
         try:
             conversation = self._ensure_conversation(runner)
@@ -134,12 +189,13 @@ class LocalSdkRuntime:
                 self._enqueue_status(session_id, SessionStatus.STOPPED.value)
                 return
             self._enqueue_status(session_id, SessionStatus.RUNNING.value)
-            conversation.send_message(text)
-            conversation.run()
-            self._enqueue_status(
-                session_id, self._resolve_status(conversation, runner.stop_requested)
-            )
+            if reject_reason is not None:
+                conversation.reject_pending_actions(reject_reason)
+            elif text is not None:
+                conversation.send_message(text)
+            self._drive(conversation, runner)
         except Exception as exc:
+            runner.awaiting_approval = False
             logger.exception("SDK runtime failed for session %s", session_id)
             self._enqueue_event(
                 session_id,
@@ -150,6 +206,148 @@ class LocalSdkRuntime:
                 ),
             )
             self._enqueue_status(session_id, SessionStatus.ERROR.value)
+
+    def _drive(self, conversation: Any, runner: _SessionRunner) -> None:
+        """Advance a conversation through policy checks until it pauses or ends."""
+        session_id = runner.spec.session_id
+        for _ in range(_MAX_POLICY_CYCLES):
+            conversation.run()
+            if self._execution_status(conversation) != "waiting_for_confirmation":
+                self._enqueue_status(
+                    session_id, self._resolve_status(conversation, runner.stop_requested)
+                )
+                return
+            if self._policy_provider is None:
+                self._enqueue_status(session_id, SessionStatus.WAITING_FOR_CONFIRMATION.value)
+                return
+
+            pending = self._pending_actions(conversation)
+            if not pending:
+                self._enqueue_status(session_id, SessionStatus.WAITING_FOR_CONFIRMATION.value)
+                return
+
+            rules = self._load_policy_rules(session_id)
+            evaluations: list[tuple[PendingAction, PolicyDecision]] = [
+                (action, evaluate_policy(rules, action.tool_name, action.action))
+                for action in pending
+            ]
+
+            denied = [
+                (action, decision)
+                for action, decision in evaluations
+                if decision.effect == PolicyEffect.DENY
+            ]
+            if denied:
+                denied_payload = [
+                    {
+                        "action_id": action.action_id,
+                        "tool_name": action.tool_name,
+                        "rule_id": decision.rule_id,
+                        "rule_name": decision.rule_name,
+                        "reason": decision.reason,
+                    }
+                    for action, decision in denied
+                ]
+                reason = "Denied by policy: " + ", ".join(
+                    f"{item['tool_name']} ({item['rule_name'] or 'rule'})"
+                    for item in denied_payload
+                )
+                self._enqueue_event(
+                    session_id,
+                    RuntimeEvent(
+                        kind="policy_denied",
+                        source="platform",
+                        payload={"actions": denied_payload, "reason": reason},
+                    ),
+                )
+                conversation.reject_pending_actions(reason)
+                continue
+
+            needs_approval = any(
+                decision.effect == PolicyEffect.REQUIRE_APPROVAL for _, decision in evaluations
+            )
+            if needs_approval:
+                payload_actions = [
+                    {
+                        "action_id": action.action_id,
+                        "tool_name": action.tool_name,
+                        "action": action.action,
+                        "summary": action.summary,
+                        "effect": decision.effect.value,
+                        "rule_id": decision.rule_id,
+                        "rule_name": decision.rule_name,
+                        "reason": decision.reason,
+                    }
+                    for action, decision in evaluations
+                ]
+                self._enqueue_event(
+                    session_id,
+                    RuntimeEvent(
+                        kind="approval_required",
+                        source="platform",
+                        payload={
+                            "actions": payload_actions,
+                            "reason": "Policy requires approval for one or more actions.",
+                        },
+                    ),
+                )
+                runner.awaiting_approval = True
+                self._enqueue_status(session_id, SessionStatus.WAITING_FOR_CONFIRMATION.value)
+                return
+
+            # Every pending action was allowed by policy. Loop to call run() again,
+            # which is the SDK's implicit-confirmation path for the pending batch.
+
+        raise RuntimeError(f"Policy confirmation loop exceeded {_MAX_POLICY_CYCLES} iterations.")
+
+    @staticmethod
+    def _execution_status(conversation: Any) -> str | None:
+        state = getattr(conversation, "state", None)
+        execution_status = getattr(state, "execution_status", None)
+        value = getattr(execution_status, "value", execution_status)
+        return str(value) if value is not None else None
+
+    def _pending_actions(self, conversation: Any) -> list[PendingAction]:
+        """Extract pending tool actions from the SDK conversation state.
+
+        Lazy SDK import; tests can override this method when using a fake
+        conversation without the ``agent`` extra installed.
+        """
+        from openhands.sdk.conversation.state import ConversationState
+
+        state = conversation.state
+        pending_events = ConversationState.get_unmatched_actions(state.active_branch())
+        pending: list[PendingAction] = []
+        for event in pending_events:
+            action_obj = getattr(event, "action", None)
+            if action_obj is None:
+                continue
+            if hasattr(action_obj, "model_dump"):
+                action_data = dict(action_obj.model_dump(mode="json"))
+            elif isinstance(action_obj, dict):
+                action_data = dict(action_obj)
+            else:
+                continue
+            pending.append(
+                PendingAction(
+                    action_id=str(event.id),
+                    tool_name=str(event.tool_name),
+                    action=action_data,
+                    summary=getattr(event, "summary", None),
+                )
+            )
+        return pending
+
+    def _load_policy_rules(self, session_id: str) -> Sequence[PolicyRule]:
+        provider = self._policy_provider
+        if provider is None:
+            return []
+
+        async def fetch_rules() -> Sequence[PolicyRule]:
+            return await provider(session_id)
+
+        future = asyncio.run_coroutine_threadsafe(fetch_rules(), self._loop)
+        return list(future.result(timeout=10))
 
     def _ensure_conversation(self, runner: _SessionRunner) -> Any:
         with self._lock:
@@ -186,6 +384,7 @@ class LocalSdkRuntime:
 
         os.environ.setdefault("OPENHANDS_SUPPRESS_BANNER", "1")
         from openhands.sdk import LLM, Agent, Conversation, Tool
+        from openhands.sdk.security.confirmation_policy import AlwaysConfirm
         from openhands.tools.file_editor import FileEditorTool
         from openhands.tools.task_tracker import TaskTrackerTool
         from openhands.tools.terminal import TerminalTool
@@ -208,7 +407,7 @@ class LocalSdkRuntime:
                 Tool(name=TaskTrackerTool.name),
             ],
         )
-        return Conversation(
+        conversation = Conversation(
             agent=agent,
             workspace=Path(spec.workspace_dir),
             persistence_dir=Path(spec.persistence_root),
@@ -217,6 +416,9 @@ class LocalSdkRuntime:
             visualizer=None,
             delete_on_close=False,
         )
+        if self._policy_provider is not None:
+            conversation.set_confirmation_policy(AlwaysConfirm())
+        return conversation
 
     @staticmethod
     def _resolve_status(conversation: Any, stop_requested: bool) -> str:

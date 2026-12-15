@@ -30,21 +30,27 @@ evaluation.
 
 - FastAPI service with `/healthz` and `/readyz` (database check).
 - `POST /api/v1/projects` and `GET /api/v1/projects` persisted with SQLAlchemy async ORM.
-- Alembic migrations for `projects`, `sessions`, `session_events`, `api_keys`, and `policy_rules`.
+- Alembic migrations for `projects`, `sessions`, `session_events`, `api_keys`, `policy_rules`, and
+  `approvals`.
 - Session API under `/api/v1/projects/{project_id}/sessions`: create/list/get, send message, stop,
   event history (`/events`), and an SSE stream (`/stream`) with `Last-Event-ID` replay.
 - Project-scoped API keys with `viewer` / `member` / `owner` roles; keys are hashed at rest and the
   raw value is shown once. An admin key bootstraps projects and project keys.
 - Policy rule CRUD (owner-managed, viewer-readable) and a deterministic evaluator returning
   `allow` / `deny` / `require_approval` for tool, shell-command regex, path-prefix, and
-  file-operation conditions. Wiring it into the runtime is the next step.
+  file-operation conditions. Rules are enforced in the runtime before tool execution: denied
+  batches are rejected, allowed batches continue automatically, and approval batches pause.
+- Batch-level approval flow under `/api/v1/projects/{project_id}/approvals`: list/get/approve/reject.
+  Approval requests and decisions are persisted and emitted as session events; a real SDK smoke
+  test verified deny handling and an approve → resume → finish round trip. (Approval granularity is
+  one pending batch, matching the SDK's confirmation API.)
 - Runtime adapter over the OpenHands SDK (local worker threads, ordered event/status delivery) plus a
   deterministic fake backend for tests (`AGENTGOV_RUNTIME_BACKEND=fake`).
 - Docker Compose (PostgreSQL + API) and GitHub Actions CI.
 - `scripts/check_sdk.py` to verify the OpenHands SDK is importable and exposes the tools we build on.
 
-Planned (tracked in [docs/roadmap.md](docs/roadmap.md)): runtime policy enforcement and approval
-gateway, quotas and audit logs, evaluation runner, observability, web console.
+Planned (tracked in [docs/roadmap.md](docs/roadmap.md)): quotas and audit logs, evaluation runner,
+observability, web console.
 
 ## Architecture (target)
 

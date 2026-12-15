@@ -25,21 +25,23 @@ AgentGov 构建在 [OpenHands Software Agent SDK](https://github.com/OpenHands/s
 
 - FastAPI 服务：`/healthz`、`/readyz`（含数据库检查）。
 - `POST /api/v1/projects`、`GET /api/v1/projects`，SQLAlchemy 异步 ORM 持久化。
-- Alembic 迁移（`projects`、`sessions`、`session_events`、`api_keys`、`policy_rules`）。
+- Alembic 迁移（`projects`、`sessions`、`session_events`、`api_keys`、`policy_rules`、`approvals`）。
 - 会话 API（`/api/v1/projects/{project_id}/sessions`）：创建、列表、详情、发送消息、停止；
   `/events` 查询历史事件，`/stream` 提供 SSE 事件流并支持 `Last-Event-ID` 断点回放。
 - 项目级 API Key（`viewer` / `member` / `owner` 角色）：只保存哈希、原始 Key 仅展示一次；管理员 Key
   用于创建项目和引导项目 Key。
 - 策略规则 CRUD（owner 管理、viewer 可读）与确定性评估器（`allow` / `deny` /
-  `require_approval`），支持工具名、shell 命令正则、路径前缀和文件操作条件；接入 runtime
-  执行路径是下一步。
+  `require_approval`），支持工具名、shell 命令正则、路径前缀和文件操作条件；规则已在 runtime
+  执行工具前生效：拒绝的批次被驳回、允许的批次自动继续、需要审批的批次暂停。
+- 批级审批流（`/api/v1/projects/{project_id}/approvals`）：列表、详情、批准、拒绝；审批请求与
+  决定会持久化并写入会话事件。真实 SDK 冒烟已验证拒绝与“批准 → 恢复 → 完成”全流程
+  （审批粒度为一个待执行批次，与 SDK confirmation API 一致）。
 - OpenHands SDK runtime 适配层（本地工作线程、事件/状态有序投递）与确定性 fake 后端
   （测试用 `AGENTGOV_RUNTIME_BACKEND=fake`）。
 - Docker Compose（PostgreSQL + API）与 GitHub Actions CI。
 - `scripts/check_sdk.py`：验证 OpenHands SDK 可导入且提供所需工具。
 
-计划中（见 [docs/roadmap.md](docs/roadmap.md)）：runtime 策略强制执行与审批网关、配额与审计、
-评测 Runner、可观测性、Web 控制台。
+计划中（见 [docs/roadmap.md](docs/roadmap.md)）：配额与审计、评测 Runner、可观测性、Web 控制台。
 
 ## 快速开始
 

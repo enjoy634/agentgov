@@ -8,6 +8,7 @@ from contextlib import asynccontextmanager
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from agentgov.models import Session
+from agentgov.repositories.approvals import create_approval
 from agentgov.repositories.sessions import append_event, list_events
 from agentgov.runtime.events import RuntimeEvent
 from agentgov.schemas import SessionEventRead
@@ -61,6 +62,31 @@ class SessionEventRecorder:
 
     async def record_event(self, session_id: str, event: RuntimeEvent) -> None:
         async with self._session_factory() as db:
+            if event.kind == "approval_required":
+                session = await db.get(Session, session_id)
+                if session is not None:
+                    raw_actions = event.payload.get("actions")
+                    actions = (
+                        [item for item in raw_actions if isinstance(item, dict)]
+                        if isinstance(raw_actions, list)
+                        else []
+                    )
+                    reason_value = event.payload.get("reason")
+                    approval = await create_approval(
+                        db,
+                        project_id=session.project_id,
+                        session_id=session_id,
+                        actions=actions,
+                        reason=str(reason_value) if reason_value is not None else None,
+                    )
+                    event = event.model_copy(
+                        update={"payload": {**event.payload, "approval_id": approval.id}}
+                    )
+                else:
+                    logger.warning(
+                        "approval_required for unknown session %s was not recorded as an approval",
+                        session_id,
+                    )
             row = await append_event(
                 db,
                 session_id=session_id,

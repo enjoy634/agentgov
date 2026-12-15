@@ -1,5 +1,5 @@
 import logging
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Sequence
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
@@ -10,6 +10,8 @@ from agentgov.api.router import api_router
 from agentgov.api.routes import health
 from agentgov.config import Settings, get_settings
 from agentgov.db import Base, create_database
+from agentgov.models import PolicyRule
+from agentgov.repositories.policy_rules import list_policy_rules
 from agentgov.runtime import FakeRuntime, LocalSdkRuntime
 from agentgov.runtime.base import Runtime
 from agentgov.services.events import SessionEventHub, SessionEventRecorder
@@ -38,7 +40,19 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if resolved.runtime_backend == "fake":
             runtime = FakeRuntime(recorder.record_event, recorder.record_status)
         else:
-            runtime = LocalSdkRuntime(recorder.record_event, recorder.record_status)
+
+            async def load_policy_rules(session_id: str) -> Sequence[PolicyRule]:
+                async with session_factory() as policy_db:
+                    session = await policy_db.get(models.Session, session_id)
+                    if session is None:
+                        return []
+                    return await list_policy_rules(policy_db, project_id=session.project_id)
+
+            runtime = LocalSdkRuntime(
+                recorder.record_event,
+                recorder.record_status,
+                policy_provider=load_policy_rules,
+            )
         app.state.runtime = runtime
         logger.info("AgentGov started (environment=%s)", resolved.environment)
         try:
