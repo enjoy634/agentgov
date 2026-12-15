@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import logging
+import platform
 import threading
 import uuid
 from collections.abc import Awaitable, Callable, Sequence
@@ -51,6 +52,7 @@ _QueueItem = _EventItem | _StatusItem
 class _SessionRunner:
     spec: SessionRuntimeSpec
     conversation: Any | None = None
+    workspace: Any | None = None
     thread: threading.Thread | None = None
     stop_requested: bool = False
     awaiting_approval: bool = False
@@ -78,12 +80,14 @@ class LocalSdkRuntime:
         llm_settings: LlmSettings | None = None,
         conversation_factory: ConversationFactory | None = None,
         policy_provider: PolicyProvider | None = None,
+        sandbox_image: str | None = None,
     ) -> None:
         self._event_callback = event_callback
         self._status_callback = status_callback
         self._llm_settings = llm_settings or LlmSettings()
         self._factory = conversation_factory
         self._policy_provider = policy_provider
+        self._sandbox_image = sandbox_image
         self._loop = asyncio.get_running_loop()
         self._items: asyncio.Queue[_QueueItem] = asyncio.Queue()
         self._pump_task: asyncio.Task[None] = asyncio.create_task(self._pump())
@@ -159,6 +163,10 @@ class LocalSdkRuntime:
         with self._lock:
             runner = self._sessions.get(spec.session_id)
             if runner is None:
+                if self._sandbox_image is not None:
+                    raise SessionBusyError(
+                        "Sandbox session state is unavailable after a gateway restart."
+                    )
                 runner = _SessionRunner(spec=spec)
                 self._sessions[spec.session_id] = runner
             if (
@@ -177,6 +185,10 @@ class LocalSdkRuntime:
         with self._lock:
             runner = self._sessions.get(spec.session_id)
             if runner is None:
+                if self._sandbox_image is not None:
+                    raise SessionBusyError(
+                        "Sandbox session state is unavailable after a gateway restart."
+                    )
                 runner = _SessionRunner(spec=spec)
                 self._sessions[spec.session_id] = runner
             if (
@@ -352,7 +364,9 @@ class LocalSdkRuntime:
         from openhands.sdk.conversation.state import ConversationState
 
         state = conversation.state
-        pending_events = ConversationState.get_unmatched_actions(state.active_branch())
+        # RemoteConversation exposes the event cache instead of active_branch().
+        events = state.active_branch() if hasattr(state, "active_branch") else state.events
+        pending_events = ConversationState.get_unmatched_actions(events)
         pending: list[PendingAction] = []
         for event in pending_events:
             action_obj = getattr(event, "action", None)
@@ -391,28 +405,31 @@ class LocalSdkRuntime:
                 return runner.conversation
 
         spec = runner.spec
-        Path(spec.workspace_dir).mkdir(parents=True, exist_ok=True)
-        Path(spec.persistence_root).mkdir(parents=True, exist_ok=True)
+        if self._sandbox_image is None:
+            Path(spec.workspace_dir).mkdir(parents=True, exist_ok=True)
+            Path(spec.persistence_root).mkdir(parents=True, exist_ok=True)
 
         def on_sdk_event(event: Any) -> None:
             self._enqueue_event(spec.session_id, from_sdk_event(event))
 
-        conversation = self._build_conversation(spec, on_sdk_event)
+        conversation = self._build_conversation(runner, spec, on_sdk_event)
         with self._lock:
             runner.conversation = conversation
         return conversation
 
     def _build_conversation(
         self,
+        runner: _SessionRunner,
         spec: SessionRuntimeSpec,
         on_sdk_event: Callable[[Any], None],
     ) -> Any:
         if self._factory is not None:
             return self._factory(spec, on_sdk_event)
-        return self._build_sdk_conversation(spec, on_sdk_event)
+        return self._build_sdk_conversation(runner, spec, on_sdk_event)
 
     def _build_sdk_conversation(
         self,
+        runner: _SessionRunner,
         spec: SessionRuntimeSpec,
         on_sdk_event: Callable[[Any], None],
     ) -> Any:
@@ -443,18 +460,48 @@ class LocalSdkRuntime:
                 Tool(name=TaskTrackerTool.name),
             ],
         )
-        conversation = Conversation(
-            agent=agent,
-            workspace=Path(spec.workspace_dir),
-            persistence_dir=Path(spec.persistence_root),
-            conversation_id=uuid.UUID(hex=spec.session_id),
-            callbacks=[on_sdk_event],
-            visualizer=None,
-            delete_on_close=False,
-        )
+        conversation: Any
+        if self._sandbox_image is not None:
+            from openhands.workspace import DockerWorkspace
+
+            workspace = DockerWorkspace(
+                server_image=self._sandbox_image,
+                detach_logs=False,
+                platform=self._detect_platform(),
+            )
+            try:
+                conversation = Conversation(
+                    agent=agent,
+                    workspace=workspace,
+                    conversation_id=uuid.UUID(hex=spec.session_id),
+                    callbacks=[on_sdk_event],
+                    visualizer=None,
+                    delete_on_close=False,
+                )
+            except Exception:
+                workspace.cleanup()
+                raise
+            runner.workspace = workspace
+        else:
+            conversation = Conversation(
+                agent=agent,
+                workspace=Path(spec.workspace_dir),
+                persistence_dir=Path(spec.persistence_root),
+                conversation_id=uuid.UUID(hex=spec.session_id),
+                callbacks=[on_sdk_event],
+                visualizer=None,
+                delete_on_close=False,
+            )
         if self._policy_provider is not None:
             conversation.set_confirmation_policy(AlwaysConfirm())
         return conversation
+
+    @staticmethod
+    def _detect_platform() -> str:
+        machine = platform.machine().lower()
+        if "arm" in machine or "aarch64" in machine:
+            return "linux/arm64"
+        return "linux/amd64"
 
     @staticmethod
     def _resolve_status(conversation: Any, stop_requested: bool) -> str:
@@ -500,6 +547,7 @@ class LocalSdkRuntime:
                 with contextlib.suppress(Exception):
                     conversation.interrupt()
         await asyncio.to_thread(self._join_threads, runners)
+        await asyncio.to_thread(self._cleanup_sandbox_runners, runners)
         with contextlib.suppress(TimeoutError):
             await asyncio.wait_for(self._items.join(), timeout=2)
         self._pump_task.cancel()
@@ -512,3 +560,15 @@ class LocalSdkRuntime:
             thread = runner.thread
             if thread is not None:
                 thread.join(timeout=5)
+
+    @staticmethod
+    def _cleanup_sandbox_runners(runners: list[_SessionRunner]) -> None:
+        for runner in runners:
+            if runner.workspace is None:
+                continue
+            conversation = runner.conversation
+            if conversation is not None:
+                with contextlib.suppress(Exception):
+                    conversation.close()
+            with contextlib.suppress(Exception):
+                runner.workspace.cleanup()

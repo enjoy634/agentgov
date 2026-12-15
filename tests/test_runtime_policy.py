@@ -267,3 +267,28 @@ async def test_reject_pending_continues_conversation(tmp_path: Path) -> None:
         SessionStatus.FINISHED.value,
     ]
     assert conversations[0].run_calls == 2
+
+
+async def test_sandbox_approvals_are_not_recoverable_after_restart(tmp_path: Path) -> None:
+    async def on_event(_session_id: str, _event: RuntimeEvent) -> None:
+        return None
+
+    async def on_status(_session_id: str, _status: str) -> None:
+        return None
+
+    runtime = LocalSdkRuntime(
+        on_event,
+        on_status,
+        conversation_factory=lambda _spec, _callback: SimpleNamespace(),
+        sandbox_image="ghcr.io/openhands/agent-server:1.69.0-python",
+    )
+    spec = SessionRuntimeSpec(
+        session_id=uuid.uuid4().hex,
+        workspace_dir=str(tmp_path / "workspace"),
+        persistence_root=str(tmp_path / "state"),
+    )
+    with pytest.raises(SessionBusyError, match="Sandbox session state"):
+        await runtime.resume(spec)
+    with pytest.raises(SessionBusyError, match="Sandbox session state"):
+        await runtime.reject_pending(spec, "no")
+    await runtime.aclose()

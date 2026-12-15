@@ -12,8 +12,8 @@ AgentGov 构建在 [OpenHands Software Agent SDK](https://github.com/OpenHands/s
 补齐团队让 Agent 接触真实仓库前所需要的平台能力：项目隔离、基于确定性策略的工具控制、人工审批、
 配额、审计日志，以及可复现的评测对比。
 
-> **当前状态：第 3 周进行中**：API Key / RBAC、策略规则、runtime 强制执行、审批、配额与审计日志
-> 已实现；Docker 沙箱是下一步，详见 [docs/roadmap.md](docs/roadmap.md)。本文档不声称任何尚未实现的能力。
+> **当前状态：第 3 周完成**：API Key / RBAC、策略规则与 runtime 强制执行、审批、配额、审计日志与可选
+> Docker 沙箱已实现；第 4 周开始评测 harness，详见 [docs/roadmap.md](docs/roadmap.md)。本文档不声称任何尚未实现的能力。
 
 ## 为什么做这个项目
 
@@ -42,12 +42,15 @@ AgentGov 构建在 [OpenHands Software Agent SDK](https://github.com/OpenHands/s
   超限返回 429。每次运行后从 SDK 指标采集 token/成本写入会话与 `usage` 事件；token/成本在运行前检查。
 - 只追加审计日志（`audit_logs`）：记录项目创建、API Key 创建/撤销、策略规则增删改、配额更新、
   审批决定；owner 可通过 `GET /api/v1/projects/{project_id}/audit-logs` 查看。
+- 可选 Docker 沙箱：设置 `AGENTGOV_SANDBOX_ENABLED=true` 后，每个会话通过 `openhands-workspace`
+  的 `DockerWorkspace` 获得一个临时 OpenHands Agent Server 容器。策略与审批仍在网关判断，工具在容器内
+  执行。真实沙箱冒烟验证了拒绝/审批流程以及容器内输出；沙箱状态仅存于容器，不跨网关重启保留。
 - OpenHands SDK runtime 适配层（本地工作线程、事件/状态有序投递）与确定性 fake 后端
   （测试用 `AGENTGOV_RUNTIME_BACKEND=fake`）。
 - Docker Compose（PostgreSQL + API）与 GitHub Actions CI。
 - `scripts/check_sdk.py`：验证 OpenHands SDK 可导入且提供所需工具。
 
-计划中（见 [docs/roadmap.md](docs/roadmap.md)）：Docker 沙箱集成、评测 Runner、可观测性、Web 控制台。
+计划中（见 [docs/roadmap.md](docs/roadmap.md)）：评测 Runner、可观测性、Web 控制台。
 
 ## 快速开始
 
@@ -87,6 +90,21 @@ uv run --env-file .env --extra agent python examples/hello_agent.py
 需要 `LLM_MODEL`、`LLM_API_KEY`，可选 `LLM_BASE_URL`；DeepSeek 示例：
 `LLM_MODEL=deepseek/deepseek-flash`、`LLM_BASE_URL=https://api.deepseek.com`。示例会把 `FACTS.txt`
 和事件 trace（`trace.jsonl`）写到被 git 忽略的 `.hello-work/` 目录。
+
+### Docker 沙箱（可选）
+
+安装 agent 依赖组（包含与 SDK 同一 1.69.x 版本的 `openhands-workspace` 与
+`openhands-agent-server`），确保 Docker Desktop/Engine 正在运行且 `docker` 在 `PATH` 中，然后设置：
+
+```bash
+AGENTGOV_SANDBOX_ENABLED=true
+AGENTGOV_SANDBOX_IMAGE=ghcr.io/openhands/agent-server:1.69.0-python
+```
+
+每个沙箱会话会启动一个运行 Agent Server 的容器，并在会话期间保留；网关优雅关闭时清理容器。
+镜像 tag 需与安装的 SDK 次版本匹配。若当前网络访问 GHCR 较慢，可从可信镜像源拉取同一 tag 后
+`docker tag` 为 `ghcr.io/openhands/agent-server:1.69.0-python` 再启动网关。沙箱模式不保留重启后的
+会话状态，也不默认挂载宿主机工作区。
 
 启动前先设置管理员 Key（用于项目管理和项目 Key 引导；生成方式：
 `python -c "import secrets; print(secrets.token_urlsafe(32))"`，并保存在 `.env` 中）：
@@ -145,16 +163,19 @@ uv run pre-commit install
   拦截常见 token 模式和被跟踪的密钥文件。
 - 运行 Agent 时，提示词和工作区上下文会发送给所配置的模型服务商；本地 trace（`.hello-work/trace.jsonl`）
   与数据库可能包含代码和模型输出，应视为敏感数据并保持 git 忽略。
-- **当前限制：** 本地 hello-agent 演示直接在宿主机上运行工具，尚无沙箱（第 3 周计划中）。目前只应
-  用于可信任务和非敏感仓库。
+- **沙箱状态：** 默认情况下会话和 hello-agent 演示直接在宿主机上运行工具。设置
+  `AGENTGOV_SANDBOX_ENABLED=true` 后，每个会话的 agent server 在 Docker 容器中运行，详见上文。
+  沙箱模式不默认挂载宿主机工作区，且尚无每容器 CPU/内存限制或网络白名单；它提供隔离，但不是经过
+  加固的安全边界。
 - 数据流、许可义务与服务商条款见 [docs/compliance.md](docs/compliance.md)；这些文档不构成法律意见。
 
 ## 给用户的隐私与安全注意事项
 
 - **密钥不要进仓库。** 模型凭据只放在本地 `.env`（已被 git 忽略）或系统凭据管理器中，收紧文件
   权限，不要把 Key 粘贴进提示词、issue 或提交。一旦泄露，立刻到服务商处吊销并轮换。
-- **现阶段只跑可信任务。** 第 3 周接入 Docker 沙箱前，Agent 会以你的系统账号权限直接在宿主机
-  执行工具，能读取本地文件和环境变量（包括 `.env`）。不要把它用于生产凭据、客户数据或不可信仓库。
+- **未审查沙箱配置前只跑可信任务。** 默认本地 runtime 会以你的系统账号权限在宿主机执行工具，能读取
+  本地文件和环境变量（包括 `.env`）。Docker 沙箱可减少宿主机暴露，但尚未经过加固或独立审计；不要
+  把它用于生产凭据、客户数据或不可信仓库。
 - **trace 和数据库按敏感数据处理。** `.hello-work/trace.jsonl` 与本地数据库可能包含代码、路径、
   提示词和模型输出；它们已被 git 忽略，分享前先审查，不用时及时删除。
 - **了解数据流向。** 提示词、工作区上下文和工具观测结果会发送给你配置的模型服务商（如 DeepSeek）。

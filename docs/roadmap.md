@@ -108,9 +108,10 @@ survive a gateway restart.
 
 ## Week 3 (Governance) — daily checklist
 
-**Status: in progress (started 2026-12-15).**
+**Status: complete (accelerated, 2026-12-15).** See [week3-summary.md](week3-summary.md).
 
 Week 3 acceptance: dangerous calls blocked; approval end-to-end; 403 on cross-project access; tests.
+All met; see the summary for evidence and limits.
 
 ### Day 1 — API keys, RBAC, and project isolation
 
@@ -154,8 +155,13 @@ Week 3 acceptance: dangerous calls blocked; approval end-to-end; 403 on cross-pr
 
 ### Day 5 — Docker sandbox integration and weekly close
 
-- [ ] Integrate the Docker/Agent Server workspace path (requires WSL2 + Docker Desktop from the user).
-- [ ] End-to-end test: sandboxed session with policy + approval; update docs and Week 3 summary.
+- [x] Integrate the Docker/Agent Server workspace path (2026-12-15): optional
+  `AGENTGOV_SANDBOX_ENABLED=true` makes `LocalSdkRuntime` create a per-session
+  `DockerWorkspace`/`RemoteConversation` using the pinned 1.69.0 Agent Server image.
+- [x] End-to-end test: real sandboxed HTTP smoke with policy + approval (deny produced
+  `policy_denied`; approval paused, approved, and finished; container observation contained
+  `hello-sandbox-approval` and `uid=10001(openhands)`); docs and [Week 3 summary](week3-summary.md)
+  updated with limitations. 44 tests passing; Docker sandbox behavior smoke-verified outside CI.
 - Commit scope: `feat(sandbox): ...`.
 
 ## Notes on metrics

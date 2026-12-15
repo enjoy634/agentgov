@@ -1,7 +1,8 @@
 # Threat model (draft)
 
-Status: draft for weeks 1–8. This is a working document, not a security certification.
-It will be revised when the policy engine and sandbox integration land (week 3).
+Status: draft revised after Week 3. This is a working document, not a security certification.
+Week 3 implemented policy enforcement, approvals, RBAC, quotas, audit logs, and an optional Docker
+sandbox; see [Week 3 summary](../week3-summary.md) for evidence and limits.
 
 ## Assets
 
@@ -22,23 +23,26 @@ It will be revised when the policy engine and sandbox integration land (week 3).
 
 | Threat | Example | Mitigation (planned unless marked implemented) |
 |---|---|---|
-| Prompt injection drives tool misuse | A repo README tells the agent to exfiltrate secrets | Policy is enforced on structured tool calls outside the model; suspicious calls require approval or are denied; tool outputs are treated as untrusted data |
-| Approval bypass | Model retries with slightly different arguments after denial | Deny decisions are final for that request; approvals bind to the exact call arguments; downstream re-check before execution |
-| Sandbox escape | Agent exploits container or mounted host paths | Ephemeral containers, non-root, no host mounts, dropped capabilities, resource limits; never run agent code in the gateway process |
-| Secret leakage | Keys appear in prompts, logs, events, or workspace | Runtime injection, redaction in logs/events, no secrets in workspace files, scoped short-lived credentials |
-| Audit tampering | Operator deletes evidence of a denied action | Append-only audit table, restricted write path, export/signing planned |
-| Cross-project access | Tenant A reads tenant B's session or dataset | Project-scoped queries; API key scoping and RBAC **[planned week 3]**; tests for 403/404 behavior |
-| Resource exhaustion | Long-running or runaway sessions burn budget | Per-session and per-project token/time/concurrency quotas; timeouts and cancellation |
+| Prompt injection drives tool misuse | A repo README tells the agent to exfiltrate secrets | **Implemented:** policy is enforced on structured tool calls outside the model for tool, command regex, path prefix, and file operation; calls may require approval or be denied; tool outputs are untrusted. Network-host conditions and default-deny policies are not implemented. |
+| Approval bypass | Model retries with slightly different arguments after denial | **Implemented in part:** deny rejects the pending batch; approvals bind to the exact pending batch and single decisions return 409. Per-action approvals and re-evaluating policy when an already-approved batch resumes are not implemented. |
+| Sandbox escape | Agent exploits container or mounted host paths | **Implemented in part:** optional DockerWorkspace per-session Agent Server, non-root tool user (uid 10001), and no host workspace mount by default. No per-container CPU/memory limits or network policy yet; default local mode still runs tools on the host. |
+| Secret leakage | Keys appear in prompts, logs, events, or workspace | Project API keys are stored as SHA-256 hashes and shown once; raw LLM credentials are part of the agent configuration sent to the Agent Server in sandbox mode. General secret redaction in events/traces is not implemented yet. |
+| Audit tampering | Operator deletes evidence of a denied action | **Implemented in part:** append-only `audit_logs` table with a service-level write path and owner-only read API; no update/delete API. Database-level immutability, export, signing, and logging of every policy denial/auth failure are not implemented. |
+| Cross-project access | Tenant A reads tenant B's session or dataset | **Implemented:** project-scoped queries, project API-key roles, admin-key separation, and 403 tests. |
+| Resource exhaustion | Long-running or runaway sessions burn budget | **Implemented in part:** project quotas for total sessions, concurrent active sessions, tokens, and cost; token/cost quota checks happen before each run. In-run hard caps and timeouts are not implemented yet. |
 | Evaluation cheating | Agent edits tests or scoring code | Evaluation runs in a clean environment; scorer/tests are outside the agent's write scope; results reviewed |
 | Supply chain | Compromised MCP server or dependency | Pinned versions and lockfile, dependency review, least-privilege tool config |
 | Data exposure via telemetry | Prompts or code sent to third-party observability | Payload capture off by default; opt-in scrubbed export; self-hostable telemetry |
 
-## Authentication and authorization (week 3 target)
+## Authentication and authorization (Week 3 state)
 
-- API keys are stored hashed (e.g., Argon2id) and shown once.
-- Roles: `owner`, `member`, `viewer`; approver capability is a permission, not a role name.
+- Project API keys are high-entropy tokens stored as SHA-256 hashes and shown once; the admin key
+  bootstraps projects and project keys.
+- Roles: `owner`, `member`, `viewer`. Approving a pending batch currently requires `member` or
+  `owner`; a separate approver permission is not implemented yet.
 - All project resources are scoped by project; IDs are not authorization.
-- Admin and policy changes are audited.
+- Project creation, API-key create/revoke, policy-rule create/update/delete, quota updates, and
+  approval decisions are audited. Every policy denial and auth failure is not yet in the audit log.
 
 ## Out of scope for the first 8 weeks
 

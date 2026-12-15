@@ -21,6 +21,20 @@ def main() -> int:
 
     print("core objects:", LLM.__name__, Agent.__name__, Conversation.__name__, Tool.__name__)
     print("tools:", tool_names)
+    try:
+        from openhands import agent_server
+        from openhands.workspace import DockerWorkspace
+
+        print(
+            "sandbox packages:",
+            version("openhands-workspace"),
+            version("openhands-agent-server"),
+            DockerWorkspace.__name__,
+        )
+        print("agent server module:", agent_server.__name__)
+    except ImportError as exc:  # pragma: no cover - depends on installed SDK extras
+        print("sandbox package imports failed:", exc)
+        return 1
     return 0 if tool_names else 1
 
 

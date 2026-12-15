@@ -55,12 +55,19 @@ self-hosted or opt-in, and payload capture should be off by default.
 
 ## Current security limitations (important)
 
-- The local `examples/hello_agent.py` demo runs tools **directly on the host** with the current
-  user's privileges. There is no sandbox yet (Docker sandbox is planned for week 3).
-- The terminal tool can read files and environment variables accessible to your user, including
-  `.env`, and the agent's model provider sees prompts and tool observations.
-- Until sandboxing and secret injection/isolation land and are reviewed, run only trusted prompts
-  and non-sensitive repositories. Never point the demo at production credentials or customer data.
+- By default, sessions and `examples/hello_agent.py` run tools **directly on the host** with the
+  current user's privileges. Optional Docker sandbox mode (`AGENTGOV_SANDBOX_ENABLED=true`) runs the
+  Agent Server in a per-session container with the `openhands` user and no host workspace mount by
+  default.
+- Sandbox sessions are container-local and not restart-persistent. The sandbox has no per-container
+  CPU/memory limits or network allowlist yet, relies on Docker Desktop/WSL2 on this host, and has
+  not been independently audited. It is containment, not a hardened boundary.
+- The terminal tool can read files and environment variables accessible to the execution user. In
+  local mode that includes `.env`; in sandbox mode the model configuration/credentials are passed to
+  the in-container Agent Server. The model provider sees prompts and tool observations either way.
+- Until sandboxing and secret injection/isolation are hardened and reviewed, run only trusted
+  prompts and non-sensitive repositories. Never point the demo at production credentials or
+  customer data.
 - The platform is not yet suitable for multi-tenant or regulated workloads.
 
 ## Model provider terms and content
@@ -81,8 +88,8 @@ Before running AgentGov with real code or data:
   and never commit or paste them.
 - [ ] Confirm that sending the workspace content to your chosen model provider is allowed by its
   terms and data policy, and by any agreements covering that code.
-- [ ] Until the Docker sandbox and secret isolation are implemented and reviewed, run only trusted
-  prompts and non-sensitive repositories.
+- [ ] Review the sandbox limitations (or use the default host runtime only with trusted tasks) and
+  do not treat the current Docker sandbox as a hardened security boundary until it is reviewed.
 - [ ] Keep traces, local databases, and logs out of version control; review and delete them when no
   longer needed.
 - [ ] Use public, synthetic, or properly licensed evaluation data; never include customer or

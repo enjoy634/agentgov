@@ -13,9 +13,9 @@ and adds the layer teams need before letting agents touch real repositories: pro
 deterministic policy-based tool control, human approval, quotas, audit logs, and reproducible
 evaluation.
 
-> **Status:** Week 3 in progress: API keys/RBAC, policy rules, runtime enforcement, approvals,
-> quotas, and audit logs are implemented. Docker sandbox integration is next; see
-> [docs/roadmap.md](docs/roadmap.md). Nothing in this README claims behavior that is not implemented.
+> **Status:** Week 3 complete: API keys/RBAC, policy rules and runtime enforcement, approvals,
+> quotas, audit logs, and the optional Docker sandbox are implemented. The Week 4 evaluation harness
+> is next; see [docs/roadmap.md](docs/roadmap.md). Nothing in this README claims behavior that is not implemented.
 
 ## Why AgentGov
 
@@ -51,13 +51,18 @@ evaluation.
 - Append-only audit log (`audit_logs`): project creation, API-key create/revoke, policy-rule
   create/update/delete, quota updates, and approval decisions are recorded and readable by owners
   via `GET /api/v1/projects/{project_id}/audit-logs`.
+- Optional Docker sandbox: with `AGENTGOV_SANDBOX_ENABLED=true`, each session gets an ephemeral
+  OpenHands Agent Server container managed through `openhands-workspace` (`DockerWorkspace`).
+  Policy and approval decisions stay in the gateway; tool execution happens inside the container.
+  A real sandboxed smoke verified deny/approval behavior and container-side output. Sandbox sessions
+  are container-local and are not restart-persistent.
 - Runtime adapter over the OpenHands SDK (local worker threads, ordered event/status delivery) plus a
   deterministic fake backend for tests (`AGENTGOV_RUNTIME_BACKEND=fake`).
 - Docker Compose (PostgreSQL + API) and GitHub Actions CI.
 - `scripts/check_sdk.py` to verify the OpenHands SDK is importable and exposes the tools we build on.
 
-Planned (tracked in [docs/roadmap.md](docs/roadmap.md)): Docker sandbox integration, evaluation
-runner, observability, web console.
+Planned (tracked in [docs/roadmap.md](docs/roadmap.md)): evaluation runner, observability, web
+console.
 
 ## Architecture (target)
 
@@ -164,6 +169,23 @@ uv run --env-file .env --extra agent python examples/hello_agent.py
 `LLM_MODEL=deepseek/deepseek-flash`, `LLM_BASE_URL=https://api.deepseek.com`. The example writes
 `FACTS.txt` and an event trace (`trace.jsonl`) to `.hello-work/`, which is git-ignored.
 
+### Docker sandbox (optional)
+
+Install the agent extra (it includes `openhands-workspace` and `openhands-agent-server`, pinned to
+the same 1.69.x line as the SDK), start Docker Desktop/Engine so `docker` is on `PATH`, then set:
+
+```bash
+AGENTGOV_SANDBOX_ENABLED=true
+AGENTGOV_SANDBOX_IMAGE=ghcr.io/openhands/agent-server:1.69.0-python
+```
+
+Each sandboxed session starts a container running the Agent Server and keeps it for the session;
+containers are cleaned up when the gateway shuts down. The image tag must match the installed SDK
+minor version. If GHCR is slow or blocked from your network, pull the same tag from a trusted
+registry mirror, `docker tag` it to the `ghcr.io/openhands/agent-server:1.69.0-python` reference,
+and start the gateway. Sandbox state is container-local: do not expect restart persistence or host
+workspace files in sandbox mode.
+
 ## Development
 
 ```bash
@@ -193,8 +215,11 @@ docs/                Architecture, roadmap, ADRs, threat model
 - Running an agent sends prompts and workspace context to the configured model provider. Traces
   (`.hello-work/trace.jsonl`) and the local database may contain code and model output; treat them
   as sensitive and keep them git-ignored.
-- **Current limitation:** the local hello-agent demo runs tools on the host without a sandbox
-  (planned week 3). Use only trusted prompts and non-sensitive repositories for now.
+- **Sandbox status:** by default sessions and the hello-agent demo run tools on the host. Set
+  `AGENTGOV_SANDBOX_ENABLED=true` to run each session's agent server in a Docker container; see the
+  sandbox section above. Sandbox mode is container-ephemeral, does not mount the host workspace by
+  default, and has no per-container CPU/memory limits or network allowlist yet. It is containment,
+  not a hardened security boundary.
 - See [docs/compliance.md](docs/compliance.md) for data flows, license obligations, and
   provider terms. This documentation is not legal advice.
 
@@ -203,10 +228,11 @@ docs/                Architecture, roadmap, ADRs, threat model
 - **Keep keys out of the repository.** Put model credentials only in a local `.env` (git-ignored)
   or the OS credential store, restrict file permissions, and never paste keys into prompts, issues,
   or commits. If a key was ever exposed, revoke and rotate it at the provider immediately.
-- **Only run trusted tasks for now.** Until the Docker sandbox lands (planned week 3), the agent
-  executes tools on the host with your OS-user privileges and can read local files and environment
-  variables, including `.env`. Do not use it with production credentials, customer data, or
-  untrusted repositories yet.
+- **Run only trusted tasks unless you have reviewed the sandbox configuration.** The default local
+  runtime executes tools with your OS-user privileges and can read local files and environment
+  variables, including `.env`. Docker sandbox mode reduces host exposure but has not been hardened
+  or independently audited; do not use production credentials, customer data, or untrusted
+  repositories yet.
 - **Treat traces and databases as sensitive.** `.hello-work/trace.jsonl` and local databases may
   contain code, file paths, prompts, and model output. They are git-ignored; review before sharing
   and delete them when no longer needed.

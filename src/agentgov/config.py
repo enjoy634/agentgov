@@ -22,6 +22,10 @@ class Settings(BaseSettings):
     log_level: str = "INFO"
     cors_origins: list[str] = Field(default_factory=list)
     runtime_backend: Literal["sdk", "fake"] = "sdk"
+    # Sandboxed sessions run the SDK agent server in a Docker container. Docker
+    # must be running and its CLI on PATH; the image must match the SDK version.
+    sandbox_enabled: bool = False
+    sandbox_image: str = "ghcr.io/openhands/agent-server:1.69.0-python"
     workspace_root: str = "./data/workspaces"
     state_root: str = "./data/sessions"
     # Required for project management and API-key bootstrap; never committed.
