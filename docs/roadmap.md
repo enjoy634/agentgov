@@ -124,9 +124,12 @@ Week 3 acceptance: dangerous calls blocked; approval end-to-end; 403 on cross-pr
 
 ### Day 2 — Policy rules and deterministic evaluator
 
-- [ ] Add policy rule model + migration and owner-only rule management endpoints.
-- [ ] Implement a deterministic evaluator for tool, shell command, file path, and project defaults;
-  unit-test allow/deny/require_approval and rule precedence.
+- [x] Add policy rule model + migration `0004_create_policy_rules` and owner-only rule management
+  endpoints (create/list/update/delete; viewer can list) (2026-12-15; migration upgrade/downgrade
+  verified).
+- [x] Implement deterministic evaluator for tool, shell-command regex, path prefix, and
+  file-operation conditions with priority/specificity/strictness precedence; tests cover
+  allow/deny/require_approval and rule precedence (31 tests passing).
 - Commit scope: `feat(policy): ...`.
 
 ### Day 3 — Approval flow and runtime enforcement
