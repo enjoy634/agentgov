@@ -12,8 +12,8 @@ AgentGov 构建在 [OpenHands Software Agent SDK](https://github.com/OpenHands/s
 补齐团队让 Agent 接触真实仓库前所需要的平台能力：项目隔离、基于确定性策略的工具控制、人工审批、
 配额、审计日志，以及可复现的评测对比。
 
-> **当前状态：第 2 周 Runtime MVP 已完成**（会话、SSE、OpenHands runtime 适配层）。下一步是治理与评测；
-> 详见 [docs/roadmap.md](docs/roadmap.md)。本文档不声称任何尚未实现的能力。
+> **当前状态：第 3 周进行中**，项目级 API Key 与 RBAC 已实现；策略引擎、审批、配额、审计与 Docker
+> 沙箱是下一步，详见 [docs/roadmap.md](docs/roadmap.md)。本文档不声称任何尚未实现的能力。
 
 ## 为什么做这个项目
 
@@ -25,16 +25,18 @@ AgentGov 构建在 [OpenHands Software Agent SDK](https://github.com/OpenHands/s
 
 - FastAPI 服务：`/healthz`、`/readyz`（含数据库检查）。
 - `POST /api/v1/projects`、`GET /api/v1/projects`，SQLAlchemy 异步 ORM 持久化。
-- Alembic 迁移（`projects`、`sessions`、`session_events`）。
+- Alembic 迁移（`projects`、`sessions`、`session_events`、`api_keys`）。
 - 会话 API（`/api/v1/projects/{project_id}/sessions`）：创建、列表、详情、发送消息、停止；
   `/events` 查询历史事件，`/stream` 提供 SSE 事件流并支持 `Last-Event-ID` 断点回放。
+- 项目级 API Key（`viewer` / `member` / `owner` 角色）：只保存哈希、原始 Key 仅展示一次；管理员 Key
+  用于创建项目和引导项目 Key。
 - OpenHands SDK runtime 适配层（本地工作线程、事件/状态有序投递）与确定性 fake 后端
   （测试用 `AGENTGOV_RUNTIME_BACKEND=fake`）。
 - Docker Compose（PostgreSQL + API）与 GitHub Actions CI。
 - `scripts/check_sdk.py`：验证 OpenHands SDK 可导入且提供所需工具。
 
-计划中（见 [docs/roadmap.md](docs/roadmap.md)）：策略引擎与审批网关、API Key / RBAC、
-配额与审计、评测 Runner、可观测性、Web 控制台。
+计划中（见 [docs/roadmap.md](docs/roadmap.md)）：策略引擎与审批网关、配额与审计、评测 Runner、
+可观测性、Web 控制台。
 
 ## 快速开始
 
@@ -75,14 +77,33 @@ uv run --env-file .env --extra agent python examples/hello_agent.py
 `LLM_MODEL=deepseek/deepseek-flash`、`LLM_BASE_URL=https://api.deepseek.com`。示例会把 `FACTS.txt`
 和事件 trace（`trace.jsonl`）写到被 git 忽略的 `.hello-work/` 目录。
 
-打开 <http://localhost:8000/docs>，或：
+启动前先设置管理员 Key（用于项目管理和项目 Key 引导；生成方式：
+`python -c "import secrets; print(secrets.token_urlsafe(32))"`，并保存在 `.env` 中）：
+
+```bash
+export AGENTGOV_ADMIN_API_KEY=...   # 不要提交这个值
+```
+
+然后打开 <http://localhost:8000/docs>，或：
 
 ```bash
 curl -X POST http://localhost:8000/api/v1/projects \
+  -H "Authorization: Bearer $AGENTGOV_ADMIN_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{"name":"Demo","slug":"demo"}'
-curl http://localhost:8000/api/v1/projects
+curl http://localhost:8000/api/v1/projects \
+  -H "Authorization: Bearer $AGENTGOV_ADMIN_API_KEY"
+
+# 创建项目 API Key；响应中的原始 Key 只显示一次
+curl -X POST http://localhost:8000/api/v1/projects/<PROJECT_ID>/api-keys \
+  -H "Authorization: Bearer $AGENTGOV_ADMIN_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"name":"local-dev","role":"owner"}'
 ```
+
+项目与会话接口使用 `Authorization: Bearer <project-key>`（或 `X-API-Key` 头）。角色：
+`viewer` 只读，`member` 可创建会话、发消息和停止运行，`owner` 还可管理项目 Key；管理员 Key
+可访问任意项目。
 
 默认使用本地 SQLite（`agentgov.db`），便于开发与测试。生产环境请把 `AGENTGOV_DATABASE_URL` 指向 PostgreSQL，
 并使用 `alembic upgrade head` 管理表结构。

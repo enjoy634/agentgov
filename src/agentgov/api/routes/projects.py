@@ -5,6 +5,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from agentgov.api.auth import AdminPrincipal
 from agentgov.api.deps import get_db
 from agentgov.models import Project
 from agentgov.schemas import ProjectCreate, ProjectRead
@@ -19,7 +20,11 @@ DbSession = Annotated[AsyncSession, Depends(get_db)]
     status_code=status.HTTP_201_CREATED,
     summary="Create a project",
 )
-async def create_project(payload: ProjectCreate, db: DbSession) -> ProjectRead:
+async def create_project(
+    payload: ProjectCreate,
+    db: DbSession,
+    _admin: AdminPrincipal,
+) -> ProjectRead:
     project = Project(name=payload.name, slug=payload.slug, description=payload.description)
     db.add(project)
     try:
@@ -35,6 +40,6 @@ async def create_project(payload: ProjectCreate, db: DbSession) -> ProjectRead:
 
 
 @router.get("", response_model=list[ProjectRead], summary="List projects")
-async def list_projects(db: DbSession) -> list[ProjectRead]:
+async def list_projects(db: DbSession, _admin: AdminPrincipal) -> list[ProjectRead]:
     result = await db.scalars(select(Project).order_by(Project.created_at.desc()))
     return [ProjectRead.model_validate(project) for project in result]

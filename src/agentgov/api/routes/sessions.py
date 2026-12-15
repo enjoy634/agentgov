@@ -6,6 +6,7 @@ from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, s
 from sqlalchemy.ext.asyncio import AsyncSession
 from sse_starlette.sse import EventSourceResponse
 
+from agentgov.api.auth import ProjectMember, ProjectViewer
 from agentgov.api.deps import get_db
 from agentgov.models import Project, SessionStatus
 from agentgov.repositories import sessions as repo
@@ -52,6 +53,7 @@ async def create_session(
     payload: SessionCreate,
     request: Request,
     db: DbSession,
+    _access: ProjectMember,
 ) -> SessionRead:
     project = await db.get(Project, project_id)
     if project is None:
@@ -71,6 +73,7 @@ async def create_session(
 async def list_sessions(
     project_id: str,
     db: DbSession,
+    _access: ProjectViewer,
     limit: Annotated[int, Query(ge=1, le=200)] = 50,
     offset: Annotated[int, Query(ge=0)] = 0,
 ) -> list[SessionRead]:
@@ -82,7 +85,12 @@ async def list_sessions(
 
 
 @router.get("/{session_id}", response_model=SessionRead, summary="Get a session")
-async def get_session(project_id: str, session_id: str, db: DbSession) -> SessionRead:
+async def get_session(
+    project_id: str,
+    session_id: str,
+    db: DbSession,
+    _access: ProjectViewer,
+) -> SessionRead:
     session = await repo.get_session(db, project_id=project_id, session_id=session_id)
     if session is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Session not found.")
@@ -100,6 +108,7 @@ async def send_message(
     session_id: str,
     payload: MessageCreate,
     request: Request,
+    _access: ProjectMember,
 ) -> SessionActionResponse:
     settings = request.app.state.settings
     async with request.app.state.session_factory() as db:
@@ -129,6 +138,7 @@ async def stop_session(
     project_id: str,
     session_id: str,
     request: Request,
+    _access: ProjectMember,
 ) -> SessionActionResponse:
     async with request.app.state.session_factory() as db:
         session = await repo.get_session(db, project_id=project_id, session_id=session_id)
@@ -151,6 +161,7 @@ async def list_session_events(
     project_id: str,
     session_id: str,
     db: DbSession,
+    _access: ProjectViewer,
     after: Annotated[int, Query(ge=0)] = 0,
     limit: Annotated[int, Query(ge=1, le=1000)] = 500,
 ) -> list[SessionEventRead]:
@@ -175,6 +186,7 @@ async def stream_session(
     project_id: str,
     session_id: str,
     request: Request,
+    _access: ProjectViewer,
     last_event_id: Annotated[str | None, Header(alias="Last-Event-ID")] = None,
 ) -> EventSourceResponse:
     async with request.app.state.session_factory() as db:

@@ -24,6 +24,8 @@ class Settings(BaseSettings):
     runtime_backend: Literal["sdk", "fake"] = "sdk"
     workspace_root: str = "./data/workspaces"
     state_root: str = "./data/sessions"
+    # Required for project management and API-key bootstrap; never committed.
+    admin_api_key: SecretStr | None = None
 
 
 class LlmSettings(BaseSettings):

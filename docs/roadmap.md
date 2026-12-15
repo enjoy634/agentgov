@@ -106,6 +106,48 @@ survive a gateway restart.
 - [x] Update docs (README, [week2-summary.md](week2-summary.md)), keep CI green, record the weekly
   summary.
 
+## Week 3 (Governance) — daily checklist
+
+**Status: in progress (started 2026-12-15).**
+
+Week 3 acceptance: dangerous calls blocked; approval end-to-end; 403 on cross-project access; tests.
+
+### Day 1 — API keys, RBAC, and project isolation
+
+- [x] `ApiKey` model + migration `0003_create_api_keys` (SHA-256 hash of high-entropy tokens,
+  display prefix, `revoked_at`); upgrade/downgrade verified (2026-12-15).
+- [x] `Authorization: Bearer` / `X-API-Key` authentication, admin bootstrap key, project roles
+  (`viewer` / `member` / `owner`), and 403 on cross-project access.
+- [x] Project API-key endpoints: create (raw key shown once), list (no secret), revoke.
+- [x] Auth/RBAC tests (21 tests passing at Day 1 close).
+- Commit scope: `feat(auth): ...`.
+
+### Day 2 — Policy rules and deterministic evaluator
+
+- [ ] Add policy rule model + migration and owner-only rule management endpoints.
+- [ ] Implement a deterministic evaluator for tool, shell command, file path, and project defaults;
+  unit-test allow/deny/require_approval and rule precedence.
+- Commit scope: `feat(policy): ...`.
+
+### Day 3 — Approval flow and runtime enforcement
+
+- [ ] Persist approval requests/decisions; add approve/reject endpoints and status events.
+- [ ] Enforce policy before tool execution in the runtime; test blocked dangerous calls and an
+  approval round trip end-to-end.
+- Commit scope: `feat(approvals): ...`.
+
+### Day 4 — Quotas and audit log
+
+- [ ] Add quota limits (session count/concurrency/token/cost) with enforcement and tests.
+- [ ] Add an append-only audit log for auth, policy, approval, and admin actions; tests.
+- Commit scope: `feat(governance): ...`.
+
+### Day 5 — Docker sandbox integration and weekly close
+
+- [ ] Integrate the Docker/Agent Server workspace path (requires WSL2 + Docker Desktop from the user).
+- [ ] End-to-end test: sandboxed session with policy + approval; update docs and Week 3 summary.
+- Commit scope: `feat(sandbox): ...`.
+
 ## Notes on metrics
 
 - Report pass rate with confidence intervals (Wilson) when task counts are small, and state the number

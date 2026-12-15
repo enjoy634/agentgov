@@ -16,12 +16,17 @@ async def test_session_metadata_and_events_survive_restart(tmp_path: Path) -> No
         runtime_backend="fake",
         workspace_root=str(tmp_path / "workspaces"),
         state_root=str(tmp_path / "state"),
+        admin_api_key="test-admin-key",
     )
 
     first_app = create_app(settings)
     async with (
         LifespanManager(first_app),
-        AsyncClient(transport=ASGITransport(app=first_app), base_url="http://test") as first_client,
+        AsyncClient(
+            transport=ASGITransport(app=first_app),
+            base_url="http://test",
+            headers={"Authorization": "Bearer test-admin-key"},
+        ) as first_client,
     ):
         project_response = await first_client.post(
             "/api/v1/projects",
@@ -47,7 +52,9 @@ async def test_session_metadata_and_events_survive_restart(tmp_path: Path) -> No
     async with (
         LifespanManager(second_app),
         AsyncClient(
-            transport=ASGITransport(app=second_app), base_url="http://test"
+            transport=ASGITransport(app=second_app),
+            base_url="http://test",
+            headers={"Authorization": "Bearer test-admin-key"},
         ) as second_client,
     ):
         fetched = await second_client.get(f"/api/v1/projects/{project_id}/sessions/{session_id}")

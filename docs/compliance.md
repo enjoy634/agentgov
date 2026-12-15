@@ -40,6 +40,10 @@ self-hosted or opt-in, and payload capture should be off by default.
   on Windows) or store the key in the OS credential manager.
 - The tracked-file scanner (`scripts/check_secrets.py`) runs in pre-commit and CI and blocks common
   token patterns and tracked secret-bearing files.
+- Project API keys are 256-bit random tokens. Only a SHA-256 hash and a short display prefix are
+  stored; the raw key is returned once at creation. The admin bootstrap key comes from
+  `AGENTGOV_ADMIN_API_KEY` and is compared with a constant-time comparison. Revoked keys are
+  rejected immediately; rotate a key if it was ever exposed.
 - Traces and logs are treated as sensitive: they can contain workspace content and model output.
   Review before sharing; do not publish traces from private repositories.
 - If a key is ever exposed (committed, pasted into a chat, shown in a log, or screenshotted), revoke

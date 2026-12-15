@@ -13,9 +13,9 @@ and adds the layer teams need before letting agents touch real repositories: pro
 deterministic policy-based tool control, human approval, quotas, audit logs, and reproducible
 evaluation.
 
-> **Status:** Week 2 Runtime MVP complete (sessions, SSE, OpenHands runtime adapter). Governance and
-> evaluation are next; see [docs/roadmap.md](docs/roadmap.md). Nothing in this README claims behavior
-> that is not implemented.
+> **Status:** Week 3 in progress: project-scoped API keys and RBAC are implemented. Policy engine,
+> approvals, quotas, audit logs, and the Docker sandbox are next; see [docs/roadmap.md](docs/roadmap.md).
+> Nothing in this README claims behavior that is not implemented.
 
 ## Why AgentGov
 
@@ -30,16 +30,18 @@ evaluation.
 
 - FastAPI service with `/healthz` and `/readyz` (database check).
 - `POST /api/v1/projects` and `GET /api/v1/projects` persisted with SQLAlchemy async ORM.
-- Alembic migrations for `projects`, `sessions`, and `session_events`.
+- Alembic migrations for `projects`, `sessions`, `session_events`, and `api_keys`.
 - Session API under `/api/v1/projects/{project_id}/sessions`: create/list/get, send message, stop,
   event history (`/events`), and an SSE stream (`/stream`) with `Last-Event-ID` replay.
+- Project-scoped API keys with `viewer` / `member` / `owner` roles; keys are hashed at rest and the
+  raw value is shown once. An admin key bootstraps projects and project keys.
 - Runtime adapter over the OpenHands SDK (local worker threads, ordered event/status delivery) plus a
   deterministic fake backend for tests (`AGENTGOV_RUNTIME_BACKEND=fake`).
 - Docker Compose (PostgreSQL + API) and GitHub Actions CI.
 - `scripts/check_sdk.py` to verify the OpenHands SDK is importable and exposes the tools we build on.
 
 Planned (tracked in [docs/roadmap.md](docs/roadmap.md)): policy engine and approval gateway,
-API keys/RBAC, quotas and audit logs, evaluation runner, observability, web console.
+quotas and audit logs, evaluation runner, observability, web console.
 
 ## Architecture (target)
 
@@ -86,14 +88,33 @@ uv run --extra agent uvicorn agentgov.main:app --reload
 AGENTGOV_RUNTIME_BACKEND=fake uv run uvicorn agentgov.main:app --reload
 ```
 
+Before starting, set an admin key for project management and project-key bootstrap (generate one
+with `python -c "import secrets; print(secrets.token_urlsafe(32))"` and keep it in `.env`):
+
+```bash
+export AGENTGOV_ADMIN_API_KEY=...   # never commit this value
+```
+
 Then open <http://localhost:8000/docs> or try:
 
 ```bash
 curl -X POST http://localhost:8000/api/v1/projects \
+  -H "Authorization: Bearer $AGENTGOV_ADMIN_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{"name":"Demo","slug":"demo"}'
-curl http://localhost:8000/api/v1/projects
+curl http://localhost:8000/api/v1/projects \
+  -H "Authorization: Bearer $AGENTGOV_ADMIN_API_KEY"
+
+# Create a project API key; the raw key is shown once in the response.
+curl -X POST http://localhost:8000/api/v1/projects/<PROJECT_ID>/api-keys \
+  -H "Authorization: Bearer $AGENTGOV_ADMIN_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"name":"local-dev","role":"owner"}'
 ```
+
+Project and session endpoints accept `Authorization: Bearer <project-key>` (or the `X-API-Key`
+header). Roles: `viewer` can read, `member` can create sessions and send messages/stop runs, and
+`owner` can also manage project keys. The admin key can access every project.
 
 By default the service uses a local SQLite database (`agentgov.db`), which is convenient for
 development and tests. Set `AGENTGOV_DATABASE_URL` to a PostgreSQL URL for production, and run
