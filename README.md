@@ -29,12 +29,16 @@ evaluation.
 
 - FastAPI service with `/healthz` and `/readyz` (database check).
 - `POST /api/v1/projects` and `GET /api/v1/projects` persisted with SQLAlchemy async ORM.
-- Alembic migration for the `projects` table.
+- Alembic migrations for `projects`, `sessions`, and `session_events`.
+- Session API under `/api/v1/projects/{project_id}/sessions`: create/list/get, send message, stop,
+  event history (`/events`), and an SSE stream (`/stream`) with `Last-Event-ID` replay.
+- Runtime adapter over the OpenHands SDK (local worker threads, ordered event/status delivery) plus a
+  deterministic fake backend for tests (`AGENTGOV_RUNTIME_BACKEND=fake`).
 - Docker Compose (PostgreSQL + API) and GitHub Actions CI.
 - `scripts/check_sdk.py` to verify the OpenHands SDK is importable and exposes the tools we build on.
 
-Planned (tracked in [docs/roadmap.md](docs/roadmap.md)): sessions + SSE streaming, policy engine and
-approval gateway, API keys/RBAC, quotas and audit logs, evaluation runner, observability, web console.
+Planned (tracked in [docs/roadmap.md](docs/roadmap.md)): policy engine and approval gateway,
+API keys/RBAC, quotas and audit logs, evaluation runner, observability, web console.
 
 ## Architecture (target)
 
@@ -71,6 +75,14 @@ The gateway installs without the agent runtime. Enable the OpenHands SDK extra w
 
 ```bash
 uv sync --extra agent
+```
+
+Real SDK sessions need that extra plus model credentials in `.env`; a fake backend is available for
+UI/API development without a model call:
+
+```bash
+uv run --extra agent uvicorn agentgov.main:app --reload
+AGENTGOV_RUNTIME_BACKEND=fake uv run uvicorn agentgov.main:app --reload
 ```
 
 Then open <http://localhost:8000/docs> or try:

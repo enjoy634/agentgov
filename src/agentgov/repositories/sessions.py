@@ -1,3 +1,4 @@
+import uuid
 from typing import Any
 
 from sqlalchemy import func, select
@@ -14,12 +15,14 @@ async def create_session(
     workspace_dir: str | None = None,
 ) -> Session:
     """Create a session in the caller's transaction (no commit)."""
+    session_id = new_id()
     session = Session(
-        id=new_id(),
+        id=session_id,
         project_id=project_id,
         title=title,
         status=SessionStatus.CREATED.value,
         workspace_dir=workspace_dir,
+        sdk_conversation_id=str(uuid.UUID(hex=session_id)),
     )
     db.add(session)
     await db.flush()

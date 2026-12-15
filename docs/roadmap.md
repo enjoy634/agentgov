@@ -87,9 +87,11 @@ survive a gateway restart.
 
 ### Day 4 — Session API and SSE
 
-- [ ] Add session create/list/get, send-message, and stop endpoints under a project.
-- [ ] Add event history plus an SSE stream (with `Last-Event-ID` replay) backed by stored events.
-- [ ] Add API tests for create, stream, stop, and validation failures.
+- [x] Add session create/list/get, send-message, and stop endpoints under a project
+  (2026-12-15).
+- [x] Add event history plus an SSE stream (with `Last-Event-ID` replay) backed by stored events
+  (tested through the stream generator; live HTTP SSE smoke is part of Day 5).
+- [x] Add API tests for create, stream, stop, and validation failures (18 tests passing).
 - Commit scope: `feat(api): ...`.
 
 ### Day 5 — Integration, restart, and weekly close

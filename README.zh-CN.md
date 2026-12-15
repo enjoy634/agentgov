@@ -25,11 +25,15 @@ AgentGov 构建在 [OpenHands Software Agent SDK](https://github.com/OpenHands/s
 
 - FastAPI 服务：`/healthz`、`/readyz`（含数据库检查）。
 - `POST /api/v1/projects`、`GET /api/v1/projects`，SQLAlchemy 异步 ORM 持久化。
-- Alembic 迁移（`projects` 表）。
+- Alembic 迁移（`projects`、`sessions`、`session_events`）。
+- 会话 API（`/api/v1/projects/{project_id}/sessions`）：创建、列表、详情、发送消息、停止；
+  `/events` 查询历史事件，`/stream` 提供 SSE 事件流并支持 `Last-Event-ID` 断点回放。
+- OpenHands SDK runtime 适配层（本地工作线程、事件/状态有序投递）与确定性 fake 后端
+  （测试用 `AGENTGOV_RUNTIME_BACKEND=fake`）。
 - Docker Compose（PostgreSQL + API）与 GitHub Actions CI。
 - `scripts/check_sdk.py`：验证 OpenHands SDK 可导入且提供所需工具。
 
-计划中（见 [docs/roadmap.md](docs/roadmap.md)）：会话与 SSE 事件流、策略引擎与审批网关、API Key / RBAC、
+计划中（见 [docs/roadmap.md](docs/roadmap.md)）：策略引擎与审批网关、API Key / RBAC、
 配额与审计、评测 Runner、可观测性、Web 控制台。
 
 ## 快速开始
@@ -46,6 +50,13 @@ uv run uvicorn agentgov.main:app --reload
 
 ```bash
 uv sync --extra agent
+```
+
+真实 SDK 会话需要该依赖组以及 `.env` 中的模型凭据；不需要模型调用时可使用 fake 后端：
+
+```bash
+uv run --extra agent uvicorn agentgov.main:app --reload
+AGENTGOV_RUNTIME_BACKEND=fake uv run uvicorn agentgov.main:app --reload
 ```
 
 验证 SDK：

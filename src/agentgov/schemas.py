@@ -1,6 +1,7 @@
 from datetime import datetime
+from typing import Annotated, Any
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 
 class ProjectCreate(BaseModel):
@@ -21,3 +22,45 @@ class ProjectRead(BaseModel):
     slug: str
     description: str | None
     created_at: datetime
+
+
+class SessionCreate(BaseModel):
+    title: str | None = Field(default=None, min_length=1, max_length=200)
+
+
+class SessionRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    project_id: str
+    title: str | None
+    status: str
+    workspace_dir: str | None
+    sdk_conversation_id: str | None
+    created_at: datetime
+    updated_at: datetime
+
+
+class SessionEventRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    session_id: str
+    sequence: int
+    kind: str
+    source: str | None
+    sdk_event_id: str | None
+    payload: dict[str, Any]
+    created_at: datetime
+
+
+class MessageCreate(BaseModel):
+    text: Annotated[
+        str,
+        StringConstraints(strip_whitespace=True, min_length=1, max_length=20000),
+    ]
+
+
+class SessionActionResponse(BaseModel):
+    session_id: str
+    accepted: bool = True

@@ -10,6 +10,9 @@ from agentgov.api.router import api_router
 from agentgov.api.routes import health
 from agentgov.config import Settings, get_settings
 from agentgov.db import Base, create_database
+from agentgov.runtime import FakeRuntime, LocalSdkRuntime
+from agentgov.runtime.base import Runtime
+from agentgov.services.events import SessionEventHub, SessionEventRecorder
 
 logger = logging.getLogger(__name__)
 
@@ -23,13 +26,25 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         engine, session_factory = create_database(resolved.database_url)
         app.state.engine = engine
         app.state.session_factory = session_factory
+        app.state.settings = resolved
         if resolved.auto_create_tables:
             async with engine.begin() as connection:
                 await connection.run_sync(Base.metadata.create_all)
+        hub = SessionEventHub()
+        recorder = SessionEventRecorder(session_factory, hub)
+        app.state.hub = hub
+        app.state.recorder = recorder
+        runtime: Runtime
+        if resolved.runtime_backend == "fake":
+            runtime = FakeRuntime(recorder.record_event, recorder.record_status)
+        else:
+            runtime = LocalSdkRuntime(recorder.record_event, recorder.record_status)
+        app.state.runtime = runtime
         logger.info("AgentGov started (environment=%s)", resolved.environment)
         try:
             yield
         finally:
+            await runtime.aclose()
             await engine.dispose()
 
     app = FastAPI(
@@ -38,6 +53,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         version=__version__,
         lifespan=lifespan,
     )
+    app.state.settings = resolved
     if resolved.cors_origins:
         app.add_middleware(
             CORSMiddleware,
