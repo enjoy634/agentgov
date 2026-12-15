@@ -40,6 +40,9 @@ agent = [
     "openhands-agent-server>=1.69.0,<1.70",
 ]
 
+[project.scripts]
+agentgov-eval = "agentgov.evaluation.cli:main"
+
 [dependency-groups]
 dev = [
     "asgi-lifespan>=2.1",

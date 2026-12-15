@@ -1,0 +1,118 @@
+{
+  "schema_version": 1,
+  "name": "sample-tasks",
+  "version": "1.0.0",
+  "description": "Ten small file-editing tasks for validating the evaluation harness. Deterministic scorers, no network access required by the tasks.",
+  "tasks": [
+    {
+      "id": "hello-file",
+      "title": "Create a text file",
+      "prompt": "Create a file named hello.txt in the workspace with exactly the following content (no extra lines): hello agentgov",
+      "scorers": [
+        {"type": "file_contains", "path": "hello.txt", "text": "hello agentgov"}
+      ],
+      "tags": ["file"]
+    },
+    {
+      "id": "math-answer",
+      "title": "Write a computed number",
+      "prompt": "Write the result of 17 * 23 to answer.txt. The file should contain only the number.",
+      "scorers": [
+        {"type": "file_regex", "path": "answer.txt", "pattern": "^\\s*391\\s*$"}
+      ],
+      "tags": ["file"]
+    },
+    {
+      "id": "edit-readme",
+      "title": "Append to an existing file",
+      "prompt": "Append a new line containing exactly 'Status: ready' to README.md. Do not remove the existing content.",
+      "setup_files": {
+        "README.md": "# Demo Project\n\nThis is a demo.\n"
+      },
+      "scorers": [
+        {"type": "file_contains", "path": "README.md", "text": "# Demo Project"},
+        {"type": "file_contains", "path": "README.md", "text": "Status: ready"}
+      ],
+      "tags": ["edit"]
+    },
+    {
+      "id": "nested-util",
+      "title": "Create a Python helper",
+      "prompt": "Create src/util.py with a function add(a, b) that returns a + b.",
+      "scorers": [
+        {"type": "file_regex", "path": "src/util.py", "pattern": "def\\s+add\\s*\\(\\s*a\\s*,\\s*b\\s*\\)"},
+        {"type": "file_regex", "path": "src/util.py", "pattern": "return\\s+a\\s*\\+\\s*b"}
+      ],
+      "tags": ["code"]
+    },
+    {
+      "id": "json-config",
+      "title": "Create a JSON config",
+      "prompt": "Create config.json containing exactly this JSON object: {\"enabled\": true, \"retries\": 3}",
+      "scorers": [
+        {"type": "file_json_equals", "path": "config.json", "expected": {"enabled": true, "retries": 3}}
+      ],
+      "tags": ["file", "json"]
+    },
+    {
+      "id": "rename-draft",
+      "title": "Rename a file",
+      "prompt": "Rename draft.txt to final.txt, keeping its content unchanged, and remove the old draft.txt.",
+      "setup_files": {
+        "draft.txt": "ready\n"
+      },
+      "scorers": [
+        {"type": "file_exists", "path": "final.txt"},
+        {"type": "file_contains", "path": "final.txt", "text": "ready"},
+        {"type": "file_not_exists", "path": "draft.txt"}
+      ],
+      "tags": ["file"]
+    },
+    {
+      "id": "delete-obsolete",
+      "title": "Delete an obsolete file",
+      "prompt": "Delete the file obsolete.txt from the workspace.",
+      "setup_files": {
+        "obsolete.txt": "remove me\n"
+      },
+      "scorers": [
+        {"type": "file_not_exists", "path": "obsolete.txt"}
+      ],
+      "tags": ["file"]
+    },
+    {
+      "id": "fix-typo",
+      "title": "Fix a typo",
+      "prompt": "Fix the typo in notes.md so the first word is 'the' while keeping the rest of the sentence unchanged.",
+      "setup_files": {
+        "notes.md": "teh quick brown fox\n"
+      },
+      "scorers": [
+        {"type": "file_contains", "path": "notes.md", "text": "the quick brown fox"},
+        {"type": "file_not_contains", "path": "notes.md", "text": "teh quick brown"}
+      ],
+      "tags": ["edit"]
+    },
+    {
+      "id": "sum-script",
+      "title": "Write a runnable Python script",
+      "prompt": "Create sum.py, a Python script that prints exactly 5 when run with Python.",
+      "scorers": [
+        {"type": "python_script_stdout", "path": "sum.py", "expected_stdout": "5"}
+      ],
+      "tags": ["code"]
+    },
+    {
+      "id": "multi-file",
+      "title": "Use data from another file",
+      "prompt": "Read data/values.txt. It contains two integers, one per line. Create result.txt containing only their sum.",
+      "setup_files": {
+        "data/values.txt": "2\n3\n"
+      },
+      "scorers": [
+        {"type": "file_regex", "path": "result.txt", "pattern": "^\\s*5\\s*$"}
+      ],
+      "tags": ["file", "reasoning"]
+    }
+  ]
+}

@@ -39,6 +39,9 @@ Thumbs.db
 # SDK hello-world workspace
 .hello-work/
 
+# Evaluation run workspaces/state
+.eval-runs/
+
 # Secrets / keys (never commit)
 *.pem
 *.key
