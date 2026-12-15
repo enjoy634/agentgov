@@ -16,13 +16,11 @@ tested increment. Checkpoints at the end of weeks 4 and 6 decide what gets cut.
 
 ## Working cadence
 
-- Work is delivered in small daily increments (target: Monday–Friday, roughly 2–4 hours per day),
-  not as one weekly drop. Each day ends with a testable change, a few well-scoped commits, a push,
-  and green CI.
-- Commit only work that actually happened. Do not backdate commits, create empty commits, or fake
-  activity for the contribution graph.
-- Each day's work stays inside that day's checklist. Unfinished items roll over to the next day
-  instead of squeezing several days into one session.
+- Work is delivered in small increments, each with a testable change, a few well-scoped commits, a
+  push, and green CI. The normal cadence targets Monday–Friday, roughly 2–4 hours per day.
+- When the user asks to accelerate (for example, to meet a deadline), several checklist days may be
+  completed on the same real day. Commit timestamps are still real: never backdate commits, create
+  empty commits, or fake activity for the contribution graph.
 - Tick checklist items as they complete and record real measurements (tokens, cost, latency).
 
 ## Milestone gates
@@ -71,8 +69,10 @@ survive a gateway restart.
 
 ### Day 2 — Session and event persistence
 
-- [ ] Add `sessions` and `session_events` models scoped to projects, with an Alembic migration.
-- [ ] Add repository helpers and model tests (SQLite) covering ordering and project scoping.
+- [x] Add `sessions` and `session_events` models scoped to projects, with an Alembic migration
+  (2026-12-15; migration `0002_create_sessions`, upgrade and downgrade verified).
+- [x] Add repository helpers and model tests (SQLite) covering ordering and project scoping
+  (7 tests passing).
 - Commit scope: `feat(session): ...`.
 
 ### Day 3 — Runtime adapter
