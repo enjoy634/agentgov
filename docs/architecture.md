@@ -95,14 +95,18 @@ the plan for the remaining weeks and must not be described as finished.
 - Not yet implemented: per-container CPU/memory/time limits, network deny-by-default or per-project
   allowlists, and secret injection/isolation beyond the SDK agent configuration.
 
-### Evaluation runner (planned weeks 4–6)
+### Evaluation runner — [dataset/scorers/runner/report/CLI implemented week 4]
 
-- Dataset: versioned task definitions with a prompt/issue, environment, and a scorer.
-- Runner: executes tasks in isolated sessions with bounded concurrency, retries, and cost caps.
-- Scorers: test-based (primary for code tasks), exact/regex, and rubric-based LLM judge (with human spot checks).
-- Report: pass rate with confidence intervals, token/cost/latency percentiles, tool-call and approval counts,
-  failure taxonomy, and baseline-vs-candidate diff.
-- CI mode: a regression gate that fails when a metric crosses a configured threshold.
+- Implemented: versioned JSON datasets, unique IDs, setup files, relative-path validation, and
+  deterministic scorers for file existence/content/JSON/regex, Python script output, command exit
+  codes, and final-message content.
+- Implemented: local-SDK task executor, fresh per-task workspaces, bounded concurrency, agent
+  timeout/error classification, usage capture, Markdown + JSON reports (dataset hash, model, git
+  commit/dirty state, Wilson 95% CI, per-task durations/tokens/cost), and the `agentgov-eval` CLI.
+- Planned: real task set and baseline, retries/repeated-run variance, test-based scoring for
+  repository tasks, rubric-based LLM judge with human spot checks, failure taxonomy,
+  baseline-vs-candidate diffs, DB/API persistence, CI regression gates, and evaluation in the
+  Docker sandbox.
 
 ### Observability (planned week 6)
 

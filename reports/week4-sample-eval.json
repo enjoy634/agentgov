@@ -1,0 +1,153 @@
+{
+  "metadata": {
+    "dataset_name": "sample-tasks",
+    "dataset_version": "1.0.0",
+    "dataset_sha256": "72827cf01c195fb3595212570bfd03185014c9d4658b282da02a70bbabe019cb",
+    "run_id": "20261215T160838Z-97849c",
+    "started_at": "2026-12-15T16:08:38.462968Z",
+    "finished_at": "2026-12-15T16:09:15.936850Z",
+    "duration_seconds": 37.47388570000476,
+    "backend": "sdk",
+    "model": "deepseek/deepseek-flash",
+    "git_commit": "339c7b3a1ec5ba6c2e6dae41b7018f7fab8f617c",
+    "git_dirty": false,
+    "max_concurrency": 2,
+    "runs": 1
+  },
+  "summary": {
+    "total_tasks": 10,
+    "passed": 10,
+    "failed": 0,
+    "errors": 0,
+    "timeouts": 0,
+    "pass_rate": 1.0,
+    "pass_rate_ci95_low": 0.7224598312333834,
+    "pass_rate_ci95_high": 1.0,
+    "prompt_tokens": 288846,
+    "completion_tokens": 4717,
+    "cost_usd": 0.006982188,
+    "mean_task_seconds": 7.4819
+  },
+  "results": [
+    {
+      "task_id": "hello-file",
+      "title": "Create a text file",
+      "status": "passed",
+      "passed": true,
+      "detail": "file_contains PASS: hello.txt contains the expected text",
+      "duration_seconds": 17.716,
+      "prompt_tokens": 20391,
+      "completion_tokens": 537,
+      "cost_usd": 0.0006901619999999999,
+      "error": null
+    },
+    {
+      "task_id": "math-answer",
+      "title": "Write a computed number",
+      "status": "passed",
+      "passed": true,
+      "detail": "file_regex PASS: answer.txt matches the expected pattern",
+      "duration_seconds": 18.374,
+      "prompt_tokens": 34238,
+      "completion_tokens": 448,
+      "cost_usd": 0.000719316,
+      "error": null
+    },
+    {
+      "task_id": "edit-readme",
+      "title": "Append to an existing file",
+      "status": "passed",
+      "passed": true,
+      "detail": "file_contains PASS: README.md contains the expected text; file_contains PASS: README.md contains the expected text",
+      "duration_seconds": 5.84,
+      "prompt_tokens": 27800,
+      "completion_tokens": 591,
+      "cost_usd": 0.000780216,
+      "error": null
+    },
+    {
+      "task_id": "nested-util",
+      "title": "Create a Python helper",
+      "status": "passed",
+      "passed": true,
+      "detail": "file_regex PASS: src/util.py matches the expected pattern; file_regex PASS: src/util.py matches the expected pattern",
+      "duration_seconds": 5.416,
+      "prompt_tokens": 42143,
+      "completion_tokens": 680,
+      "cost_usd": 0.0009153060000000001,
+      "error": null
+    },
+    {
+      "task_id": "json-config",
+      "title": "Create a JSON config",
+      "status": "passed",
+      "passed": true,
+      "detail": "file_json_equals PASS: config.json has the expected JSON value",
+      "duration_seconds": 4.867,
+      "prompt_tokens": 27232,
+      "completion_tokens": 462,
+      "cost_usd": 0.0006740639999999999,
+      "error": null
+    },
+    {
+      "task_id": "rename-draft",
+      "title": "Rename a file",
+      "status": "passed",
+      "passed": true,
+      "detail": "file_exists PASS: final.txt exists; file_contains PASS: final.txt contains the expected text; file_not_exists PASS: draft.txt is absent",
+      "duration_seconds": 4.765,
+      "prompt_tokens": 20343,
+      "completion_tokens": 335,
+      "cost_usd": 0.0005617619999999999,
+      "error": null
+    },
+    {
+      "task_id": "delete-obsolete",
+      "title": "Delete an obsolete file",
+      "status": "passed",
+      "passed": true,
+      "detail": "file_not_exists PASS: obsolete.txt is absent",
+      "duration_seconds": 4.269,
+      "prompt_tokens": 27498,
+      "completion_tokens": 462,
+      "cost_usd": 0.000695148,
+      "error": null
+    },
+    {
+      "task_id": "fix-typo",
+      "title": "Fix a typo",
+      "status": "passed",
+      "passed": true,
+      "detail": "file_contains PASS: notes.md contains the expected text; file_not_contains PASS: notes.md does not contain the forbidden text",
+      "duration_seconds": 4.159,
+      "prompt_tokens": 27361,
+      "completion_tokens": 425,
+      "cost_usd": 0.0006523979999999999,
+      "error": null
+    },
+    {
+      "task_id": "sum-script",
+      "title": "Write a runnable Python script",
+      "status": "passed",
+      "passed": true,
+      "detail": "python_script_stdout PASS: sum.py exit=0 stdout/err=5",
+      "duration_seconds": 4.659,
+      "prompt_tokens": 27098,
+      "completion_tokens": 315,
+      "cost_usd": 0.0005657640000000001,
+      "error": null
+    },
+    {
+      "task_id": "multi-file",
+      "title": "Use data from another file",
+      "status": "passed",
+      "passed": true,
+      "detail": "file_regex PASS: result.txt matches the expected pattern",
+      "duration_seconds": 4.754,
+      "prompt_tokens": 34742,
+      "completion_tokens": 462,
+      "cost_usd": 0.000728052,
+      "error": null
+    }
+  ]
+}

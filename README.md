@@ -13,9 +13,10 @@ and adds the layer teams need before letting agents touch real repositories: pro
 deterministic policy-based tool control, human approval, quotas, audit logs, and reproducible
 evaluation.
 
-> **Status:** Week 3 complete: API keys/RBAC, policy rules and runtime enforcement, approvals,
-> quotas, audit logs, and the optional Docker sandbox are implemented. The Week 4 evaluation harness
-> is next; see [docs/roadmap.md](docs/roadmap.md). Nothing in this README claims behavior that is not implemented.
+> **Status:** Week 4 complete: the evaluation harness (datasets, scorers, runner, reports, and
+> `agentgov-eval` CLI) is added on top of the Week 3 governance and Docker sandbox work. Week 5
+> (real evaluation tasks, baseline, and a minimal console) is next; see
+> [docs/roadmap.md](docs/roadmap.md). Nothing in this README claims behavior that is not implemented.
 
 ## Why AgentGov
 
@@ -56,13 +57,19 @@ evaluation.
   Policy and approval decisions stay in the gateway; tool execution happens inside the container.
   A real sandboxed smoke verified deny/approval behavior and container-side output. Sandbox sessions
   are container-local and are not restart-persistent.
+- Evaluation harness: versioned JSON datasets, deterministic file/script/command scorers, a
+  bounded-concurrency runner, Markdown and JSON reports, and the `agentgov-eval` CLI (`validate` and
+  `run`). Reports record the dataset hash, model, git commit/dirty state, pass rate with a Wilson
+  95% interval, per-task results, and token/cost totals. The committed 10-task sample smoke run passed
+  10/10 in one run at $0.006982 with `deepseek/deepseek-flash`; these are small harness-validation
+  tasks, not a benchmark.
 - Runtime adapter over the OpenHands SDK (local worker threads, ordered event/status delivery) plus a
   deterministic fake backend for tests (`AGENTGOV_RUNTIME_BACKEND=fake`).
 - Docker Compose (PostgreSQL + API) and GitHub Actions CI.
 - `scripts/check_sdk.py` to verify the OpenHands SDK is importable and exposes the tools we build on.
 
-Planned (tracked in [docs/roadmap.md](docs/roadmap.md)): evaluation runner, observability, web
-console.
+Planned (tracked in [docs/roadmap.md](docs/roadmap.md)): real evaluation tasks and a baseline,
+observability, web console.
 
 ## Architecture (target)
 
@@ -186,6 +193,26 @@ registry mirror, `docker tag` it to the `ghcr.io/openhands/agent-server:1.69.0-p
 and start the gateway. Sandbox state is container-local: do not expect restart persistence or host
 workspace files in sandbox mode.
 
+### Evaluation
+
+The dataset format and scorer/report contract are documented in [evals/README.md](evals/README.md).
+`evals/sample_tasks.json` contains ten small harness-validation tasks with deterministic scorers.
+
+```bash
+uv run agentgov-eval validate evals/sample_tasks.json
+uv run --extra agent agentgov-eval run evals/sample_tasks.json \
+  --output reports/sample-eval.md \
+  --run-dir .eval-runs/sample \
+  --max-concurrency 2
+```
+
+The JSON report path defaults to the Markdown path with a `.json` suffix. The real 10-task run is
+committed at [reports/week4-sample-eval.md](reports/week4-sample-eval.md) with its JSON sibling;
+run workspaces/SDK state live under `.eval-runs/` and are git-ignored. Evaluation in this skeleton
+uses the local SDK runtime, not the Docker sandbox, so file scorers inspect the host workspace;
+dataset and scorer files are trusted code. See [docs/week4-summary.md](docs/week4-summary.md) for
+evidence and limits.
+
 ## Development
 
 ```bash
@@ -202,9 +229,12 @@ uv run pre-commit install
 
 ```
 src/agentgov/        FastAPI app, settings, ORM models, API routes
+src/agentgov/evaluation/  Eval datasets, scorers, runner, reports, CLI
 migrations/          Alembic migration environment and revisions
 tests/               Async API tests against an isolated SQLite database
 scripts/             SDK verification spike, tracked-file secret scanner
+evals/               Sample datasets and dataset-format documentation
+reports/             Committed evaluation reports
 docs/                Architecture, roadmap, ADRs, threat model
 ```
 

@@ -164,6 +164,51 @@ All met; see the summary for evidence and limits.
   updated with limitations. 44 tests passing; Docker sandbox behavior smoke-verified outside CI.
 - Commit scope: `feat(sandbox): ...`.
 
+## Week 4 (Evaluation skeleton) — daily checklist
+
+**Status: complete (accelerated, 2026-12-16).** See [week4-summary.md](week4-summary.md).
+
+Week 4 acceptance: 10 sample tasks run reproducibly; mock-based unit tests.
+
+### Day 1 — Dataset format and sample tasks
+
+- [x] Add a versioned JSON dataset schema (`schema_version`, name/version, tasks) with unique IDs,
+  relative-path validation, setup files, and discriminated scorer configs (2026-12-16).
+- [x] Add 10 deterministic sample tasks in `evals/sample_tasks.json` covering file
+  create/edit/rename/delete, JSON, regex, nested paths, script output, and multi-file reasoning.
+
+### Day 2 — Scorer interface and runner
+
+- [x] Implement the scorer interface with 9 scorer types (`file_exists`, `file_not_exists`,
+  `file_contains`, `file_not_contains`, `file_regex`, `file_json_equals`,
+  `python_script_stdout`, `command_exit_code`, `final_message_contains`) and tests.
+- [x] Implement the runner with fresh per-task workspaces/state, bounded concurrency, agent
+  timeouts, error/timeout/failed classification, usage capture, and mock-based tests; 53 tests pass.
+
+### Day 3 — Reports and CLI
+
+- [x] Add Markdown + JSON reports with dataset SHA-256, model, git commit/dirty state, pass rate,
+  Wilson 95% CI, per-task durations, tokens, and costs.
+- [x] Add the `agentgov-eval` CLI (`validate`, `run`) and the `pyproject.toml` console-script entry;
+  `.eval-runs/` run artifacts are git-ignored.
+
+### Day 4 — Real sample run
+
+- [x] Run the 10 sample tasks on a clean harness commit (`339c7b3`) with
+  `deepseek/deepseek-flash`: 10/10 passed in 1 run, 288,846 prompt tokens, 4,717 completion
+  tokens, $0.006982, 37.47s wall time, max concurrency 2. Committed
+  [reports/week4-sample-eval.md](../reports/week4-sample-eval.md) and JSON. This is a harness
+  smoke run on simple tasks, not a benchmark.
+- [x] Report metadata records dataset hash, model, clean git commit, and run count; the committed
+  report is reproducible with the same dataset and model (single-run CI is shown, not a variance
+  estimate).
+
+### Day 5 — Docs and weekly close
+
+- [x] Document dataset/scorer format in `evals/README.md`, update README, architecture, and write
+  [week4-summary.md](week4-summary.md) with limitations and evidence.
+- [x] CI green on the harness commit (`49584929911`: quality + agent-sdk jobs).
+
 ## Notes on metrics
 
 - Report pass rate with confidence intervals (Wilson) when task counts are small, and state the number

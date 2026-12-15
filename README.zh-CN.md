@@ -12,8 +12,9 @@ AgentGov 构建在 [OpenHands Software Agent SDK](https://github.com/OpenHands/s
 补齐团队让 Agent 接触真实仓库前所需要的平台能力：项目隔离、基于确定性策略的工具控制、人工审批、
 配额、审计日志，以及可复现的评测对比。
 
-> **当前状态：第 3 周完成**：API Key / RBAC、策略规则与 runtime 强制执行、审批、配额、审计日志与可选
-> Docker 沙箱已实现；第 4 周开始评测 harness，详见 [docs/roadmap.md](docs/roadmap.md)。本文档不声称任何尚未实现的能力。
+> **当前状态：第 4 周完成**：在第 3 周治理与 Docker 沙箱之上，新增评测 harness（数据集、评分器、
+> runner、报告与 `agentgov-eval` CLI）；第 5 周开始真实评测任务、基线与最小控制台，详见
+> [docs/roadmap.md](docs/roadmap.md)。本文档不声称任何尚未实现的能力。
 
 ## 为什么做这个项目
 
@@ -45,12 +46,17 @@ AgentGov 构建在 [OpenHands Software Agent SDK](https://github.com/OpenHands/s
 - 可选 Docker 沙箱：设置 `AGENTGOV_SANDBOX_ENABLED=true` 后，每个会话通过 `openhands-workspace`
   的 `DockerWorkspace` 获得一个临时 OpenHands Agent Server 容器。策略与审批仍在网关判断，工具在容器内
   执行。真实沙箱冒烟验证了拒绝/审批流程以及容器内输出；沙箱状态仅存于容器，不跨网关重启保留。
+- 评测 harness：版本化 JSON 数据集、确定性文件/脚本/命令评分器、有界并发 runner、Markdown 与 JSON
+  报告以及 `agentgov-eval` CLI（`validate` / `run`）。报告记录数据集哈希、模型、git 提交与脏状态、
+  通过率及 Wilson 95% 区间、逐任务结果和 token/成本。已提交的 10 个样例任务冒烟运行在
+  `deepseek/deepseek-flash` 下 1 次运行通过 10/10，成本 $0.006982；它们只是 harness 验证任务，
+  不是基准测试。
 - OpenHands SDK runtime 适配层（本地工作线程、事件/状态有序投递）与确定性 fake 后端
   （测试用 `AGENTGOV_RUNTIME_BACKEND=fake`）。
 - Docker Compose（PostgreSQL + API）与 GitHub Actions CI。
 - `scripts/check_sdk.py`：验证 OpenHands SDK 可导入且提供所需工具。
 
-计划中（见 [docs/roadmap.md](docs/roadmap.md)）：评测 Runner、可观测性、Web 控制台。
+计划中（见 [docs/roadmap.md](docs/roadmap.md)）：真实评测任务与基线、可观测性、Web 控制台。
 
 ## 快速开始
 
@@ -105,6 +111,25 @@ AGENTGOV_SANDBOX_IMAGE=ghcr.io/openhands/agent-server:1.69.0-python
 镜像 tag 需与安装的 SDK 次版本匹配。若当前网络访问 GHCR 较慢，可从可信镜像源拉取同一 tag 后
 `docker tag` 为 `ghcr.io/openhands/agent-server:1.69.0-python` 再启动网关。沙箱模式不保留重启后的
 会话状态，也不默认挂载宿主机工作区。
+
+### 评测
+
+数据集格式、评分器与报告契约见 [evals/README.md](evals/README.md)。`evals/sample_tasks.json`
+包含 10 个用于验证 harness 的小任务，评分器确定性执行。
+
+```bash
+uv run agentgov-eval validate evals/sample_tasks.json
+uv run --extra agent agentgov-eval run evals/sample_tasks.json \
+  --output reports/sample-eval.md \
+  --run-dir .eval-runs/sample \
+  --max-concurrency 2
+```
+
+JSON 报告默认与 Markdown 同名并改为 `.json` 后缀。真实 10 任务运行报告已提交在
+[reports/week4-sample-eval.md](reports/week4-sample-eval.md) 及其 JSON 同伴；运行工作区与 SDK 状态在
+`.eval-runs/` 下并被 git 忽略。当前评测骨架使用本地 SDK runtime（不是 Docker 沙箱），因此文件评分器
+检查宿主机工作区；数据集与评分器均应按受信任代码对待。证据与限制见
+[docs/week4-summary.md](docs/week4-summary.md)。
 
 启动前先设置管理员 Key（用于项目管理和项目 Key 引导；生成方式：
 `python -c "import secrets; print(secrets.token_urlsafe(32))"`，并保存在 `.env` 中）：
