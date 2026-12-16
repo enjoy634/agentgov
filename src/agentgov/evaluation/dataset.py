@@ -123,13 +123,16 @@ class EvalTask(_StrictModel):
     title: str | None = None
     prompt: str = Field(min_length=1)
     setup_files: dict[str, str] = Field(default_factory=dict)
+    # Files written only after the agent finishes, before scoring. Use this for
+    # hidden tests or scoring fixtures that the agent must not see or edit.
+    scoring_files: dict[str, str] = Field(default_factory=dict)
     scorers: list[ScorerSpec] = Field(min_length=1)
     timeout_seconds: float = Field(default=180.0, gt=0, le=3600)
     tags: list[str] = Field(default_factory=list)
 
-    @field_validator("setup_files")
+    @field_validator("setup_files", "scoring_files")
     @classmethod
-    def _check_setup_files(cls, value: dict[str, str]) -> dict[str, str]:
+    def _check_files(cls, value: dict[str, str]) -> dict[str, str]:
         return {validate_relative_path(path): content for path, content in value.items()}
 
 

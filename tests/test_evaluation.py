@@ -31,12 +31,14 @@ from agentgov.evaluation.scorers import ScoreContext, score_task
 from agentgov.runtime.events import RuntimeEvent
 
 SAMPLE_DATASET = Path(__file__).resolve().parents[1] / "evals" / "sample_tasks.json"
+WEEK5_DATASET = Path(__file__).resolve().parents[1] / "evals" / "week5_real_tasks.json"
 
 
 def _task(
     task_id: str,
     *,
     setup_files: dict[str, str] | None = None,
+    scoring_files: dict[str, str] | None = None,
     scorers: list[dict[str, Any]] | None = None,
 ) -> EvalTask:
     return EvalTask.model_validate(
@@ -44,6 +46,7 @@ def _task(
             "id": task_id,
             "prompt": "do the task",
             "setup_files": setup_files or {},
+            "scoring_files": scoring_files or {},
             "scorers": scorers or [{"type": "file_exists", "path": "out.txt"}],
         }
     )
@@ -61,6 +64,23 @@ def test_sample_dataset_is_valid() -> None:
     assert len(loaded.dataset.tasks) == 10
     assert len({task.id for task in loaded.dataset.tasks}) == 10
     assert len(loaded.sha256) == 64
+
+
+def test_week5_dataset_shape() -> None:
+    loaded = load_dataset(WEEK5_DATASET)
+    tasks = loaded.dataset.tasks
+    assert len(tasks) == 40
+    code_tasks = [task for task in tasks if "code" in task.tags]
+    review_tasks = [task for task in tasks if "review" in task.tags]
+    assert len(code_tasks) == 20
+    assert len(review_tasks) == 20
+    assert all(task.scoring_files for task in code_tasks)
+    assert all(scorer.type == "command_exit_code" for task in code_tasks for scorer in task.scorers)
+    assert all(
+        scorer.type in {"file_contains", "file_regex"}
+        for task in review_tasks
+        for scorer in task.scorers
+    )
 
 
 def test_dataset_rejects_duplicate_ids() -> None:
@@ -213,7 +233,48 @@ async def test_runner_classifies_results(tmp_path: Path) -> None:
     assert by_id["error"].status == "error"
     assert "mock executor failure" in (by_id["error"].error or "")
     assert by_id["timeout"].status == "timeout"
+    assert by_id["pass"].failure_category is None
+    assert by_id["fail"].failure_category == "task_failed"
+    assert by_id["error"].failure_category == "executor_error"
+    assert by_id["timeout"].failure_category == "timeout"
     assert (tmp_path / "run" / "workspaces" / "pass").is_dir()
+    report = RunReport.build(_metadata(), results)
+    assert report.summary.failure_taxonomy == {
+        "task_failed": 1,
+        "executor_error": 1,
+        "timeout": 1,
+    }
+
+
+async def test_runner_writes_scoring_files_after_agent(tmp_path: Path) -> None:
+    task = _task(
+        "hidden",
+        setup_files={"tests/test_visible.py": "def test_placeholder(): pass\n"},
+        scoring_files={
+            "out.txt": "canonical",
+            "tests/test_hidden.py": "from pathlib import Path\n\n"
+            "def test_hidden():\n    assert Path('out.txt').read_text() == 'canonical'\n",
+        },
+        scorers=[
+            {"type": "file_contains", "path": "out.txt", "text": "canonical"},
+            {"type": "file_exists", "path": "tests/test_hidden.py"},
+        ],
+    )
+
+    class _WrongExecutor:
+        async def run(
+            self,
+            task: EvalTask,
+            *,
+            workspace_dir: Path,
+            state_dir: Path,
+        ) -> AgentOutcome:
+            (workspace_dir / "out.txt").write_text("agent output", encoding="utf-8")
+            return AgentOutcome(status="finished")
+
+    results = await EvalRunner(_WrongExecutor()).run(_dataset(task), tmp_path / "run")
+    assert results[0].status == "passed"
+    assert (tmp_path / "run" / "workspaces" / "hidden" / "tests" / "test_hidden.py").is_file()
 
 
 async def test_runner_bounds_concurrency(tmp_path: Path) -> None:
@@ -258,12 +319,15 @@ def test_report_helpers_and_markdown() -> None:
                 prompt_tokens=5,
                 completion_tokens=1,
                 cost_usd=0.0005,
+                failure_category="task_failed",
             ),
         ],
     )
     markdown = render_markdown(report)
     assert "# AgentGov evaluation report" in markdown
     assert "Wilson 95% CI" in markdown
+    assert "## Failure taxonomy" in markdown
+    assert "`task_failed` | 1" in markdown
     assert "| a |" not in markdown  # task IDs are rendered as inline code
     assert "`a`" in markdown
     assert "1/2 (50.0%)" in markdown

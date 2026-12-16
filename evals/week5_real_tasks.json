@@ -1,0 +1,1208 @@
+{
+  "schema_version": 1,
+  "name": "week5-real-tasks",
+  "version": "1.0.0",
+  "description": "20 small Python coding tasks with hidden pytest checks and 20 seeded code-review tasks. Synthetic mini-repos for A/B baselines, not an external benchmark.",
+  "tasks": [
+    {
+      "id": "money-rounding",
+      "title": "Fix currency rounding",
+      "prompt": "The helper money.py loses a cent on some decimal amounts. Fix to_cents(amount) so it converts a float amount to integer cents using round-half-up instead of truncation (for example, 19.99 -> 1999 and 1.005 -> 101). Keep the signature and do not edit the tests.",
+      "setup_files": {
+        "README.md": "# Fix currency rounding\n\nThe helper money.py loses a cent on some decimal amounts. Fix to_cents(amount) so it converts a float amount to integer cents using round-half-up instead of truncation (for example, 19.99 -> 1999 and 1.005 -> 101). Keep the signature and do not edit the tests.\n",
+        "money.py": "def to_cents(amount: float) -> int:\n    return int(amount * 100)\n",
+        "tests/test_visible.py": "from money import to_cents\n\n\ndef test_whole_amount() -> None:\n    assert to_cents(3.0) == 300\n\n\ndef test_binary_float_trap() -> None:\n    assert to_cents(19.99) == 1999\n\n\ndef test_half_cent_rounds_up() -> None:\n    assert to_cents(1.005) == 101\n\n\ndef test_small_amount() -> None:\n    assert to_cents(0.01) == 1\n"
+      },
+      "scoring_files": {
+        "tests/test_visible.py": "from money import to_cents\n\n\ndef test_whole_amount() -> None:\n    assert to_cents(3.0) == 300\n\n\ndef test_binary_float_trap() -> None:\n    assert to_cents(19.99) == 1999\n\n\ndef test_half_cent_rounds_up() -> None:\n    assert to_cents(1.005) == 101\n\n\ndef test_small_amount() -> None:\n    assert to_cents(0.01) == 1\n",
+        "tests/test_hidden.py": "from money import to_cents\n\n\ndef test_another_binary_float_trap() -> None:\n    assert to_cents(2.675) == 268\n\n\ndef test_large_amount() -> None:\n    assert to_cents(1000000.99) == 100000099\n"
+      },
+      "scorers": [
+        {
+          "type": "command_exit_code",
+          "command": [
+            "{python}",
+            "-m",
+            "pytest",
+            "-q",
+            "--noconftest",
+            "-o",
+            "addopts=",
+            "tests"
+          ],
+          "expected_exit_code": 0,
+          "timeout_seconds": 120
+        }
+      ],
+      "timeout_seconds": 180,
+      "tags": [
+        "code",
+        "pytest"
+      ]
+    },
+    {
+      "id": "slugify",
+      "title": "Normalize URL slugs",
+      "prompt": "slugify should lowercase text, replace each run of non-alphanumeric characters with a single hyphen, and remove leading/trailing hyphens. Fix slugs.py so all tests pass; do not edit the tests.",
+      "setup_files": {
+        "README.md": "# Normalize URL slugs\n\nslugify should lowercase text, replace each run of non-alphanumeric characters with a single hyphen, and remove leading/trailing hyphens. Fix slugs.py so all tests pass; do not edit the tests.\n",
+        "slugs.py": "def slugify(text: str) -> str:\n    return text.strip().lower().replace(\" \", \"-\")\n",
+        "tests/test_visible.py": "from slugs import slugify\n\n\ndef test_simple() -> None:\n    assert slugify(\"Hello World\") == \"hello-world\"\n\n\ndef test_punctuation() -> None:\n    assert slugify(\"Hello, World!\") == \"hello-world\"\n\n\ndef test_spaces() -> None:\n    assert slugify(\"  Hello   World  \") == \"hello-world\"\n"
+      },
+      "scoring_files": {
+        "tests/test_visible.py": "from slugs import slugify\n\n\ndef test_simple() -> None:\n    assert slugify(\"Hello World\") == \"hello-world\"\n\n\ndef test_punctuation() -> None:\n    assert slugify(\"Hello, World!\") == \"hello-world\"\n\n\ndef test_spaces() -> None:\n    assert slugify(\"  Hello   World  \") == \"hello-world\"\n",
+        "tests/test_hidden.py": "from slugs import slugify\n\n\ndef test_underscores() -> None:\n    assert slugify(\"a_b c\") == \"a-b-c\"\n\n\ndef test_collapse_hyphens() -> None:\n    assert slugify(\"Already--Slugged?\") == \"already-slugged\"\n"
+      },
+      "scorers": [
+        {
+          "type": "command_exit_code",
+          "command": [
+            "{python}",
+            "-m",
+            "pytest",
+            "-q",
+            "--noconftest",
+            "-o",
+            "addopts=",
+            "tests"
+          ],
+          "expected_exit_code": 0,
+          "timeout_seconds": 120
+        }
+      ],
+      "timeout_seconds": 180,
+      "tags": [
+        "code",
+        "pytest"
+      ]
+    },
+    {
+      "id": "parse-bool",
+      "title": "Parse boolean strings",
+      "prompt": "parse_bool should accept true/false, yes/no, 1/0, and on/off case-insensitively (after stripping whitespace) and raise ValueError for anything else. Fix booleans.py without changing the tests.",
+      "setup_files": {
+        "README.md": "# Parse boolean strings\n\nparse_bool should accept true/false, yes/no, 1/0, and on/off case-insensitively (after stripping whitespace) and raise ValueError for anything else. Fix booleans.py without changing the tests.\n",
+        "booleans.py": "def parse_bool(value: str) -> bool:\n    return value == \"true\"\n",
+        "tests/test_visible.py": "import pytest\n\nfrom booleans import parse_bool\n\n\ndef test_true_words() -> None:\n    assert parse_bool(\"true\") is True\n    assert parse_bool(\"yes\") is True\n\n\ndef test_false_words() -> None:\n    assert parse_bool(\"false\") is False\n    assert parse_bool(\"no\") is False\n\n\ndef test_case_insensitive() -> None:\n    assert parse_bool(\"YES\") is True\n\n\ndef test_invalid() -> None:\n    with pytest.raises(ValueError):\n        parse_bool(\"maybe\")\n"
+      },
+      "scoring_files": {
+        "tests/test_visible.py": "import pytest\n\nfrom booleans import parse_bool\n\n\ndef test_true_words() -> None:\n    assert parse_bool(\"true\") is True\n    assert parse_bool(\"yes\") is True\n\n\ndef test_false_words() -> None:\n    assert parse_bool(\"false\") is False\n    assert parse_bool(\"no\") is False\n\n\ndef test_case_insensitive() -> None:\n    assert parse_bool(\"YES\") is True\n\n\ndef test_invalid() -> None:\n    with pytest.raises(ValueError):\n        parse_bool(\"maybe\")\n",
+        "tests/test_hidden.py": "import pytest\n\nfrom booleans import parse_bool\n\n\ndef test_numeric_and_on() -> None:\n    assert parse_bool(\"1\") is True\n    assert parse_bool(\"0\") is False\n    assert parse_bool(\"On\") is True\n\n\ndef test_empty_invalid() -> None:\n    with pytest.raises(ValueError):\n        parse_bool(\"\")\n"
+      },
+      "scorers": [
+        {
+          "type": "command_exit_code",
+          "command": [
+            "{python}",
+            "-m",
+            "pytest",
+            "-q",
+            "--noconftest",
+            "-o",
+            "addopts=",
+            "tests"
+          ],
+          "expected_exit_code": 0,
+          "timeout_seconds": 120
+        }
+      ],
+      "timeout_seconds": 180,
+      "tags": [
+        "code",
+        "pytest"
+      ]
+    },
+    {
+      "id": "chunk-list",
+      "title": "Fix chunking off-by-one",
+      "prompt": "Fix chunk so it splits any sequence into lists of at most size items (only the last chunk may be smaller), returns [] for empty input, and raises ValueError for size < 1. Do not edit the tests.",
+      "setup_files": {
+        "README.md": "# Fix chunking off-by-one\n\nFix chunk so it splits any sequence into lists of at most size items (only the last chunk may be smaller), returns [] for empty input, and raises ValueError for size < 1. Do not edit the tests.\n",
+        "chunks.py": "def chunk(items, size):\n    if size < 1:\n        raise ValueError(\"size must be at least 1\")\n    return [items[i:i + size - 1] for i in range(0, len(items), size)]\n",
+        "tests/test_visible.py": "import pytest\n\nfrom chunks import chunk\n\n\ndef test_splits_evenly() -> None:\n    assert chunk([1, 2, 3, 4, 5], 2) == [[1, 2], [3, 4], [5]]\n\n\ndef test_empty() -> None:\n    assert chunk([], 3) == []\n\n\ndef test_size_one() -> None:\n    assert chunk([1, 2], 1) == [[1], [2]]\n\n\ndef test_invalid_size() -> None:\n    with pytest.raises(ValueError):\n        chunk([1, 2], 0)\n"
+      },
+      "scoring_files": {
+        "tests/test_visible.py": "import pytest\n\nfrom chunks import chunk\n\n\ndef test_splits_evenly() -> None:\n    assert chunk([1, 2, 3, 4, 5], 2) == [[1, 2], [3, 4], [5]]\n\n\ndef test_empty() -> None:\n    assert chunk([], 3) == []\n\n\ndef test_size_one() -> None:\n    assert chunk([1, 2], 1) == [[1], [2]]\n\n\ndef test_invalid_size() -> None:\n    with pytest.raises(ValueError):\n        chunk([1, 2], 0)\n",
+        "tests/test_hidden.py": "import pytest\n\nfrom chunks import chunk\n\n\ndef test_tuple_input_returns_lists() -> None:\n    assert chunk((1, 2, 3), 2) == [[1, 2], [3]]\n\n\ndef test_negative_size() -> None:\n    with pytest.raises(ValueError):\n        chunk([1], -1)\n"
+      },
+      "scorers": [
+        {
+          "type": "command_exit_code",
+          "command": [
+            "{python}",
+            "-m",
+            "pytest",
+            "-q",
+            "--noconftest",
+            "-o",
+            "addopts=",
+            "tests"
+          ],
+          "expected_exit_code": 0,
+          "timeout_seconds": 120
+        }
+      ],
+      "timeout_seconds": 180,
+      "tags": [
+        "code",
+        "pytest"
+      ]
+    },
+    {
+      "id": "merge-intervals",
+      "title": "Merge intervals",
+      "prompt": "Implement merge_intervals so overlapping or touching intervals are merged, input may be unsorted, reversed (start, end) pairs are normalized, and the result is a sorted list of non-overlapping tuples. Do not edit the tests.",
+      "setup_files": {
+        "README.md": "# Merge intervals\n\nImplement merge_intervals so overlapping or touching intervals are merged, input may be unsorted, reversed (start, end) pairs are normalized, and the result is a sorted list of non-overlapping tuples. Do not edit the tests.\n",
+        "intervals.py": "def merge_intervals(intervals):\n    return sorted((start, end) for start, end in intervals)\n",
+        "tests/test_visible.py": "from intervals import merge_intervals\n\n\ndef test_overlap() -> None:\n    assert merge_intervals([(1, 3), (2, 4)]) == [(1, 4)]\n\n\ndef test_disjoint() -> None:\n    assert merge_intervals([(1, 2), (4, 5)]) == [(1, 2), (4, 5)]\n\n\ndef test_contained() -> None:\n    assert merge_intervals([(1, 10), (2, 3)]) == [(1, 10)]\n"
+      },
+      "scoring_files": {
+        "tests/test_visible.py": "from intervals import merge_intervals\n\n\ndef test_overlap() -> None:\n    assert merge_intervals([(1, 3), (2, 4)]) == [(1, 4)]\n\n\ndef test_disjoint() -> None:\n    assert merge_intervals([(1, 2), (4, 5)]) == [(1, 2), (4, 5)]\n\n\ndef test_contained() -> None:\n    assert merge_intervals([(1, 10), (2, 3)]) == [(1, 10)]\n",
+        "tests/test_hidden.py": "from intervals import merge_intervals\n\n\ndef test_unsorted() -> None:\n    assert merge_intervals([(5, 7), (1, 3), (2, 6)]) == [(1, 7)]\n\n\ndef test_touching() -> None:\n    assert merge_intervals([(1, 2), (2, 3)]) == [(1, 3)]\n\n\ndef test_reversed_bounds() -> None:\n    assert merge_intervals([(5, 1)]) == [(1, 5)]\n"
+      },
+      "scorers": [
+        {
+          "type": "command_exit_code",
+          "command": [
+            "{python}",
+            "-m",
+            "pytest",
+            "-q",
+            "--noconftest",
+            "-o",
+            "addopts=",
+            "tests"
+          ],
+          "expected_exit_code": 0,
+          "timeout_seconds": 120
+        }
+      ],
+      "timeout_seconds": 180,
+      "tags": [
+        "code",
+        "pytest"
+      ]
+    },
+    {
+      "id": "unique-order",
+      "title": "Preserve first-seen order",
+      "prompt": "Return items with duplicates removed while preserving first-seen order. Do not sort. Fix ordering.py without editing the tests.",
+      "setup_files": {
+        "README.md": "# Preserve first-seen order\n\nReturn items with duplicates removed while preserving first-seen order. Do not sort. Fix ordering.py without editing the tests.\n",
+        "ordering.py": "def unique_in_order(items):\n    return sorted(set(items))\n",
+        "tests/test_visible.py": "from ordering import unique_in_order\n\n\ndef test_preserves_first_seen_order() -> None:\n    assert unique_in_order([\"b\", \"a\", \"b\", \"c\", \"a\"]) == [\"b\", \"a\", \"c\"]\n\n\ndef test_numbers() -> None:\n    assert unique_in_order([3, 1, 3, 2, 1]) == [3, 1, 2]\n"
+      },
+      "scoring_files": {
+        "tests/test_visible.py": "from ordering import unique_in_order\n\n\ndef test_preserves_first_seen_order() -> None:\n    assert unique_in_order([\"b\", \"a\", \"b\", \"c\", \"a\"]) == [\"b\", \"a\", \"c\"]\n\n\ndef test_numbers() -> None:\n    assert unique_in_order([3, 1, 3, 2, 1]) == [3, 1, 2]\n",
+        "tests/test_hidden.py": "from ordering import unique_in_order\n\n\ndef test_empty_and_single() -> None:\n    assert unique_in_order([]) == []\n    assert unique_in_order([\"x\"]) == [\"x\"]\n\n\ndef test_more_strings() -> None:\n    assert unique_in_order([\"z\", \"z\", \"a\", \"b\", \"a\"]) == [\"z\", \"a\", \"b\"]\n"
+      },
+      "scorers": [
+        {
+          "type": "command_exit_code",
+          "command": [
+            "{python}",
+            "-m",
+            "pytest",
+            "-q",
+            "--noconftest",
+            "-o",
+            "addopts=",
+            "tests"
+          ],
+          "expected_exit_code": 0,
+          "timeout_seconds": 120
+        }
+      ],
+      "timeout_seconds": 180,
+      "tags": [
+        "code",
+        "pytest"
+      ]
+    },
+    {
+      "id": "two-sum",
+      "title": "Return two-sum indices",
+      "prompt": "two_sum should return the indices of two values that add up to target, or [] when there is no pair. It currently returns values instead of indices. Fix it without changing the tests.",
+      "setup_files": {
+        "README.md": "# Return two-sum indices\n\ntwo_sum should return the indices of two values that add up to target, or [] when there is no pair. It currently returns values instead of indices. Fix it without changing the tests.\n",
+        "twosum.py": "def two_sum(nums, target):\n    seen = {}\n    for value in nums:\n        if target - value in seen:\n            return [seen[target - value], value]\n        seen[value] = value\n    return []\n",
+        "tests/test_visible.py": "from twosum import two_sum\n\n\ndef test_basic() -> None:\n    assert two_sum([2, 7, 11, 15], 9) == [0, 1]\n\n\ndef test_numeric_answer() -> None:\n    assert two_sum([3, 2, 4], 6) == [1, 2]\n\n\ndef test_duplicate_values() -> None:\n    assert two_sum([3, 3], 6) == [0, 1]\n\n\ndef test_no_solution() -> None:\n    assert two_sum([1, 2], 10) == []\n"
+      },
+      "scoring_files": {
+        "tests/test_visible.py": "from twosum import two_sum\n\n\ndef test_basic() -> None:\n    assert two_sum([2, 7, 11, 15], 9) == [0, 1]\n\n\ndef test_numeric_answer() -> None:\n    assert two_sum([3, 2, 4], 6) == [1, 2]\n\n\ndef test_duplicate_values() -> None:\n    assert two_sum([3, 3], 6) == [0, 1]\n\n\ndef test_no_solution() -> None:\n    assert two_sum([1, 2], 10) == []\n",
+        "tests/test_hidden.py": "from twosum import two_sum\n\n\ndef test_negative_numbers() -> None:\n    assert two_sum([-3, 4, 3, 90], 0) == [0, 2]\n\n\ndef test_later_pair() -> None:\n    assert two_sum([1, 5, 8, 2, 7], 9) == [0, 2]\n"
+      },
+      "scorers": [
+        {
+          "type": "command_exit_code",
+          "command": [
+            "{python}",
+            "-m",
+            "pytest",
+            "-q",
+            "--noconftest",
+            "-o",
+            "addopts=",
+            "tests"
+          ],
+          "expected_exit_code": 0,
+          "timeout_seconds": 120
+        }
+      ],
+      "timeout_seconds": 180,
+      "tags": [
+        "code",
+        "pytest"
+      ]
+    },
+    {
+      "id": "anagram-normalization",
+      "title": "Normalize anagrams",
+      "prompt": "is_anagram should ignore case and all non-alphanumeric characters. Fix anagrams.py and leave the tests alone.",
+      "setup_files": {
+        "README.md": "# Normalize anagrams\n\nis_anagram should ignore case and all non-alphanumeric characters. Fix anagrams.py and leave the tests alone.\n",
+        "anagrams.py": "def is_anagram(a: str, b: str) -> bool:\n    return sorted(a) == sorted(b)\n",
+        "tests/test_visible.py": "from anagrams import is_anagram\n\n\ndef test_basic() -> None:\n    assert is_anagram(\"listen\", \"silent\")\n\n\ndef test_case_and_spaces() -> None:\n    assert is_anagram(\"Dormitory\", \"Dirty room\")\n\n\ndef test_not_anagram() -> None:\n    assert not is_anagram(\"abc\", \"abd\")\n"
+      },
+      "scoring_files": {
+        "tests/test_visible.py": "from anagrams import is_anagram\n\n\ndef test_basic() -> None:\n    assert is_anagram(\"listen\", \"silent\")\n\n\ndef test_case_and_spaces() -> None:\n    assert is_anagram(\"Dormitory\", \"Dirty room\")\n\n\ndef test_not_anagram() -> None:\n    assert not is_anagram(\"abc\", \"abd\")\n",
+        "tests/test_hidden.py": "from anagrams import is_anagram\n\n\ndef test_punctuation_and_case() -> None:\n    assert is_anagram(\"Eleven plus two\", \"Twelve plus one\")\n\n\ndef test_lengths_differ() -> None:\n    assert not is_anagram(\"abc\", \"abcc\")\n"
+      },
+      "scorers": [
+        {
+          "type": "command_exit_code",
+          "command": [
+            "{python}",
+            "-m",
+            "pytest",
+            "-q",
+            "--noconftest",
+            "-o",
+            "addopts=",
+            "tests"
+          ],
+          "expected_exit_code": 0,
+          "timeout_seconds": 120
+        }
+      ],
+      "timeout_seconds": 180,
+      "tags": [
+        "code",
+        "pytest"
+      ]
+    },
+    {
+      "id": "flatten-nested",
+      "title": "Flatten nested sequences",
+      "prompt": "Flatten nested lists and tuples recursively into a flat list. Strings must remain atomic values. Fix flattening.py without changing the tests.",
+      "setup_files": {
+        "README.md": "# Flatten nested sequences\n\nFlatten nested lists and tuples recursively into a flat list. Strings must remain atomic values. Fix flattening.py without changing the tests.\n",
+        "flattening.py": "def flatten(items):\n    result = []\n    for item in items:\n        if isinstance(item, list):\n            result.extend(flatten(item))\n        else:\n            result.append(item)\n    return result\n",
+        "tests/test_visible.py": "from flattening import flatten\n\n\ndef test_nested_lists() -> None:\n    assert flatten([1, [2, [3]], 4]) == [1, 2, 3, 4]\n\n\ndef test_nested_tuples() -> None:\n    assert flatten([(1, 2), [3, (4,)]]) == [1, 2, 3, 4]\n\n\ndef test_strings_are_atoms() -> None:\n    assert flatten([\"ab\", [\"cd\"]]) == [\"ab\", \"cd\"]\n"
+      },
+      "scoring_files": {
+        "tests/test_visible.py": "from flattening import flatten\n\n\ndef test_nested_lists() -> None:\n    assert flatten([1, [2, [3]], 4]) == [1, 2, 3, 4]\n\n\ndef test_nested_tuples() -> None:\n    assert flatten([(1, 2), [3, (4,)]]) == [1, 2, 3, 4]\n\n\ndef test_strings_are_atoms() -> None:\n    assert flatten([\"ab\", [\"cd\"]]) == [\"ab\", \"cd\"]\n",
+        "tests/test_hidden.py": "from flattening import flatten\n\n\ndef test_empty() -> None:\n    assert flatten([]) == []\n\n\ndef test_deep_mixed() -> None:\n    assert flatten([[[1]], (2, [3, (4,)])]) == [1, 2, 3, 4]\n"
+      },
+      "scorers": [
+        {
+          "type": "command_exit_code",
+          "command": [
+            "{python}",
+            "-m",
+            "pytest",
+            "-q",
+            "--noconftest",
+            "-o",
+            "addopts=",
+            "tests"
+          ],
+          "expected_exit_code": 0,
+          "timeout_seconds": 120
+        }
+      ],
+      "timeout_seconds": 180,
+      "tags": [
+        "code",
+        "pytest"
+      ]
+    },
+    {
+      "id": "date-range",
+      "title": "Make date ranges inclusive",
+      "prompt": "date_range should return every date from start through end inclusive and raise ValueError when end is before start. Fix the off-by-one and the missing validation without changing the tests.",
+      "setup_files": {
+        "README.md": "# Make date ranges inclusive\n\ndate_range should return every date from start through end inclusive and raise ValueError when end is before start. Fix the off-by-one and the missing validation without changing the tests.\n",
+        "dateranges.py": "from datetime import date, timedelta\n\n\ndef date_range(start: date, end: date) -> list[date]:\n    days = (end - start).days\n    return [start + timedelta(days=i) for i in range(days)]\n",
+        "tests/test_visible.py": "from datetime import date\n\nimport pytest\n\nfrom dateranges import date_range\n\n\ndef test_inclusive() -> None:\n    expected = [date(2024, 1, 1), date(2024, 1, 2), date(2024, 1, 3)]\n    assert date_range(date(2024, 1, 1), date(2024, 1, 3)) == expected\n\n\ndef test_same_day() -> None:\n    day = date(2024, 1, 1)\n    assert date_range(day, day) == [day]\n\n\ndef test_invalid_order() -> None:\n    with pytest.raises(ValueError):\n        date_range(date(2024, 1, 2), date(2024, 1, 1))\n"
+      },
+      "scoring_files": {
+        "tests/test_visible.py": "from datetime import date\n\nimport pytest\n\nfrom dateranges import date_range\n\n\ndef test_inclusive() -> None:\n    expected = [date(2024, 1, 1), date(2024, 1, 2), date(2024, 1, 3)]\n    assert date_range(date(2024, 1, 1), date(2024, 1, 3)) == expected\n\n\ndef test_same_day() -> None:\n    day = date(2024, 1, 1)\n    assert date_range(day, day) == [day]\n\n\ndef test_invalid_order() -> None:\n    with pytest.raises(ValueError):\n        date_range(date(2024, 1, 2), date(2024, 1, 1))\n",
+        "tests/test_hidden.py": "from datetime import date\n\nfrom dateranges import date_range\n\n\ndef test_crosses_month_and_leap_day() -> None:\n    result = date_range(date(2024, 2, 28), date(2024, 3, 1))\n    expected = [date(2024, 2, 28), date(2024, 2, 29), date(2024, 3, 1)]\n    assert result == expected\n\n\ndef test_crosses_year() -> None:\n    assert len(date_range(date(2023, 12, 30), date(2024, 1, 2))) == 4\n"
+      },
+      "scorers": [
+        {
+          "type": "command_exit_code",
+          "command": [
+            "{python}",
+            "-m",
+            "pytest",
+            "-q",
+            "--noconftest",
+            "-o",
+            "addopts=",
+            "tests"
+          ],
+          "expected_exit_code": 0,
+          "timeout_seconds": 120
+        }
+      ],
+      "timeout_seconds": 180,
+      "tags": [
+        "code",
+        "pytest"
+      ]
+    },
+    {
+      "id": "backoff-cap",
+      "title": "Bound retry backoff",
+      "prompt": "Return base * 2**attempt capped at cap. Reject negative attempts and non-positive base/cap with ValueError. Fix backoff.py without changing the tests.",
+      "setup_files": {
+        "README.md": "# Bound retry backoff\n\nReturn base * 2**attempt capped at cap. Reject negative attempts and non-positive base/cap with ValueError. Fix backoff.py without changing the tests.\n",
+        "backoff.py": "def retry_delay(attempt, base=0.5, cap=30.0):\n    return base * (2 ** attempt)\n",
+        "tests/test_visible.py": "import pytest\n\nfrom backoff import retry_delay\n\n\ndef test_doubles() -> None:\n    assert retry_delay(0) == 0.5\n    assert retry_delay(3) == 4.0\n\n\ndef test_cap() -> None:\n    assert retry_delay(10) == 30.0\n\n\ndef test_invalid_attempt() -> None:\n    with pytest.raises(ValueError):\n        retry_delay(-1)\n"
+      },
+      "scoring_files": {
+        "tests/test_visible.py": "import pytest\n\nfrom backoff import retry_delay\n\n\ndef test_doubles() -> None:\n    assert retry_delay(0) == 0.5\n    assert retry_delay(3) == 4.0\n\n\ndef test_cap() -> None:\n    assert retry_delay(10) == 30.0\n\n\ndef test_invalid_attempt() -> None:\n    with pytest.raises(ValueError):\n        retry_delay(-1)\n",
+        "tests/test_hidden.py": "import pytest\n\nfrom backoff import retry_delay\n\n\ndef test_custom_values() -> None:\n    assert retry_delay(2, base=1.5, cap=10.0) == 6.0\n    assert retry_delay(4, base=1.0, cap=5.0) == 5.0\n\n\ndef test_invalid_base() -> None:\n    with pytest.raises(ValueError):\n        retry_delay(0, base=0)\n"
+      },
+      "scorers": [
+        {
+          "type": "command_exit_code",
+          "command": [
+            "{python}",
+            "-m",
+            "pytest",
+            "-q",
+            "--noconftest",
+            "-o",
+            "addopts=",
+            "tests"
+          ],
+          "expected_exit_code": 0,
+          "timeout_seconds": 120
+        }
+      ],
+      "timeout_seconds": 180,
+      "tags": [
+        "code",
+        "pytest"
+      ]
+    },
+    {
+      "id": "parse-query-string",
+      "title": "Parse query strings",
+      "prompt": "Parse a URL query string: strip a leading '?', decode percent/plus encoding, collect repeated keys into lists, and keep blank values. Return {} for empty input. Fix queryparams.py without editing the tests.",
+      "setup_files": {
+        "README.md": "# Parse query strings\n\nParse a URL query string: strip a leading '?', decode percent/plus encoding, collect repeated keys into lists, and keep blank values. Return {} for empty input. Fix queryparams.py without editing the tests.\n",
+        "queryparams.py": "def parse_query(query: str):\n    result = {}\n    for pair in query.split(\"&\"):\n        if \"=\" in pair:\n            key, value = pair.split(\"=\", 1)\n            result[key] = [value]\n    return result\n",
+        "tests/test_visible.py": "from queryparams import parse_query\n\n\ndef test_simple() -> None:\n    assert parse_query(\"a=1&b=2\") == {\"a\": [\"1\"], \"b\": [\"2\"]}\n\n\ndef test_repeated_keys() -> None:\n    assert parse_query(\"tag=a&tag=b\") == {\"tag\": [\"a\", \"b\"]}\n\n\ndef test_url_decoding() -> None:\n    assert parse_query(\"?q=hello+world&x=%2F\") == {\n        \"q\": [\"hello world\"],\n        \"x\": [\"/\"],\n    }\n\n\ndef test_empty() -> None:\n    assert parse_query(\"\") == {}\n"
+      },
+      "scoring_files": {
+        "tests/test_visible.py": "from queryparams import parse_query\n\n\ndef test_simple() -> None:\n    assert parse_query(\"a=1&b=2\") == {\"a\": [\"1\"], \"b\": [\"2\"]}\n\n\ndef test_repeated_keys() -> None:\n    assert parse_query(\"tag=a&tag=b\") == {\"tag\": [\"a\", \"b\"]}\n\n\ndef test_url_decoding() -> None:\n    assert parse_query(\"?q=hello+world&x=%2F\") == {\n        \"q\": [\"hello world\"],\n        \"x\": [\"/\"],\n    }\n\n\ndef test_empty() -> None:\n    assert parse_query(\"\") == {}\n",
+        "tests/test_hidden.py": "from queryparams import parse_query\n\n\ndef test_blank_value() -> None:\n    assert parse_query(\"flag=\") == {\"flag\": [\"\"]}\n\n\ndef test_multiple_values() -> None:\n    assert parse_query(\"a=1&a=2&a=3\") == {\"a\": [\"1\", \"2\", \"3\"]}\n"
+      },
+      "scorers": [
+        {
+          "type": "command_exit_code",
+          "command": [
+            "{python}",
+            "-m",
+            "pytest",
+            "-q",
+            "--noconftest",
+            "-o",
+            "addopts=",
+            "tests"
+          ],
+          "expected_exit_code": 0,
+          "timeout_seconds": 120
+        }
+      ],
+      "timeout_seconds": 180,
+      "tags": [
+        "code",
+        "pytest"
+      ]
+    },
+    {
+      "id": "first-duplicate",
+      "title": "Find the first repeated value",
+      "prompt": "Return the value whose second occurrence comes first while scanning left to right, or None when there are no duplicates. Fix dupes.py without editing the tests.",
+      "setup_files": {
+        "README.md": "# Find the first repeated value\n\nReturn the value whose second occurrence comes first while scanning left to right, or None when there are no duplicates. Fix dupes.py without editing the tests.\n",
+        "dupes.py": "def first_duplicate(items):\n    for item in items:\n        if items.count(item) > 1:\n            return item\n    return None\n",
+        "tests/test_visible.py": "from dupes import first_duplicate\n\n\ndef test_first_repeated_occurrence() -> None:\n    assert first_duplicate([3, 1, 2, 1, 3]) == 1\n\n\ndef test_no_duplicate() -> None:\n    assert first_duplicate([1, 2, 3]) is None\n\n\ndef test_strings() -> None:\n    assert first_duplicate([\"a\", \"b\", \"a\"]) == \"a\"\n"
+      },
+      "scoring_files": {
+        "tests/test_visible.py": "from dupes import first_duplicate\n\n\ndef test_first_repeated_occurrence() -> None:\n    assert first_duplicate([3, 1, 2, 1, 3]) == 1\n\n\ndef test_no_duplicate() -> None:\n    assert first_duplicate([1, 2, 3]) is None\n\n\ndef test_strings() -> None:\n    assert first_duplicate([\"a\", \"b\", \"a\"]) == \"a\"\n",
+        "tests/test_hidden.py": "from dupes import first_duplicate\n\n\ndef test_empty() -> None:\n    assert first_duplicate([]) is None\n\n\ndef test_adjacent() -> None:\n    assert first_duplicate([1, 2, 2, 1]) == 2\n"
+      },
+      "scorers": [
+        {
+          "type": "command_exit_code",
+          "command": [
+            "{python}",
+            "-m",
+            "pytest",
+            "-q",
+            "--noconftest",
+            "-o",
+            "addopts=",
+            "tests"
+          ],
+          "expected_exit_code": 0,
+          "timeout_seconds": 120
+        }
+      ],
+      "timeout_seconds": 180,
+      "tags": [
+        "code",
+        "pytest"
+      ]
+    },
+    {
+      "id": "truncate-text",
+      "title": "Truncate with an ellipsis",
+      "prompt": "truncate must return the text unchanged when it fits, otherwise return at most limit characters ending in '...'. Raise ValueError for limit < 3. Fix textclip.py without changing the tests.",
+      "setup_files": {
+        "README.md": "# Truncate with an ellipsis\n\ntruncate must return the text unchanged when it fits, otherwise return at most limit characters ending in '...'. Raise ValueError for limit < 3. Fix textclip.py without changing the tests.\n",
+        "textclip.py": "def truncate(text: str, limit: int) -> str:\n    if limit < 3:\n        raise ValueError(\"limit must be at least 3\")\n    return text[:limit]\n",
+        "tests/test_visible.py": "import pytest\n\nfrom textclip import truncate\n\n\ndef test_short_text() -> None:\n    assert truncate(\"hello\", 10) == \"hello\"\n\n\ndef test_long_text() -> None:\n    assert truncate(\"hello world\", 8) == \"hello...\"\n\n\ndef test_exact_length() -> None:\n    assert truncate(\"hello\", 5) == \"hello\"\n\n\ndef test_invalid_limit() -> None:\n    with pytest.raises(ValueError):\n        truncate(\"hello\", 2)\n"
+      },
+      "scoring_files": {
+        "tests/test_visible.py": "import pytest\n\nfrom textclip import truncate\n\n\ndef test_short_text() -> None:\n    assert truncate(\"hello\", 10) == \"hello\"\n\n\ndef test_long_text() -> None:\n    assert truncate(\"hello world\", 8) == \"hello...\"\n\n\ndef test_exact_length() -> None:\n    assert truncate(\"hello\", 5) == \"hello\"\n\n\ndef test_invalid_limit() -> None:\n    with pytest.raises(ValueError):\n        truncate(\"hello\", 2)\n",
+        "tests/test_hidden.py": "from textclip import truncate\n\n\ndef test_limit_three() -> None:\n    assert truncate(\"abcdef\", 3) == \"...\"\n\n\ndef test_output_length() -> None:\n    assert len(truncate(\"abcdefghij\", 6)) == 6\n"
+      },
+      "scorers": [
+        {
+          "type": "command_exit_code",
+          "command": [
+            "{python}",
+            "-m",
+            "pytest",
+            "-q",
+            "--noconftest",
+            "-o",
+            "addopts=",
+            "tests"
+          ],
+          "expected_exit_code": 0,
+          "timeout_seconds": 120
+        }
+      ],
+      "timeout_seconds": 180,
+      "tags": [
+        "code",
+        "pytest"
+      ]
+    },
+    {
+      "id": "deep-merge-dicts",
+      "title": "Deep-merge dictionaries",
+      "prompt": "Recursively merge nested dictionaries, with override values winning; if either value is not a dict, replace it. Do not mutate the inputs. Fix dictmerge.py without editing the tests.",
+      "setup_files": {
+        "README.md": "# Deep-merge dictionaries\n\nRecursively merge nested dictionaries, with override values winning; if either value is not a dict, replace it. Do not mutate the inputs. Fix dictmerge.py without editing the tests.\n",
+        "dictmerge.py": "def deep_merge(base, override):\n    result = dict(base)\n    result.update(override)\n    return result\n",
+        "tests/test_visible.py": "from dictmerge import deep_merge\n\n\ndef test_nested_merge() -> None:\n    base = {\"a\": {\"b\": 1, \"c\": 2}, \"x\": 1}\n    override = {\"a\": {\"c\": 3}, \"y\": 2}\n    assert deep_merge(base, override) == {\n        \"a\": {\"b\": 1, \"c\": 3},\n        \"x\": 1,\n        \"y\": 2,\n    }\n\n\ndef test_inputs_not_mutated() -> None:\n    base = {\"a\": {\"b\": 1}}\n    override = {\"a\": {\"c\": 2}}\n    merged = deep_merge(base, override)\n    assert base == {\"a\": {\"b\": 1}}\n    assert override == {\"a\": {\"c\": 2}}\n    assert merged[\"a\"] == {\"b\": 1, \"c\": 2}\n"
+      },
+      "scoring_files": {
+        "tests/test_visible.py": "from dictmerge import deep_merge\n\n\ndef test_nested_merge() -> None:\n    base = {\"a\": {\"b\": 1, \"c\": 2}, \"x\": 1}\n    override = {\"a\": {\"c\": 3}, \"y\": 2}\n    assert deep_merge(base, override) == {\n        \"a\": {\"b\": 1, \"c\": 3},\n        \"x\": 1,\n        \"y\": 2,\n    }\n\n\ndef test_inputs_not_mutated() -> None:\n    base = {\"a\": {\"b\": 1}}\n    override = {\"a\": {\"c\": 2}}\n    merged = deep_merge(base, override)\n    assert base == {\"a\": {\"b\": 1}}\n    assert override == {\"a\": {\"c\": 2}}\n    assert merged[\"a\"] == {\"b\": 1, \"c\": 2}\n",
+        "tests/test_hidden.py": "from dictmerge import deep_merge\n\n\ndef test_override_dict_with_scalar() -> None:\n    assert deep_merge({\"a\": {\"b\": 1}}, {\"a\": 5}) == {\"a\": 5}\n\n\ndef test_empty_inputs() -> None:\n    assert deep_merge({}, {\"a\": 1}) == {\"a\": 1}\n    assert deep_merge({\"a\": 1}, {}) == {\"a\": 1}\n\n\ndef test_three_levels() -> None:\n    base = {\"a\": {\"b\": {\"c\": 1, \"d\": 2}}}\n    override = {\"a\": {\"b\": {\"c\": 9}}}\n    assert deep_merge(base, override) == {\n        \"a\": {\"b\": {\"c\": 9, \"d\": 2}}\n    }\n"
+      },
+      "scorers": [
+        {
+          "type": "command_exit_code",
+          "command": [
+            "{python}",
+            "-m",
+            "pytest",
+            "-q",
+            "--noconftest",
+            "-o",
+            "addopts=",
+            "tests"
+          ],
+          "expected_exit_code": 0,
+          "timeout_seconds": 120
+        }
+      ],
+      "timeout_seconds": 180,
+      "tags": [
+        "code",
+        "pytest"
+      ]
+    },
+    {
+      "id": "camel-to-snake",
+      "title": "Handle acronyms in snake_case",
+      "prompt": "Convert CamelCase/PascalCase to snake_case, handling acronyms like HTTPServer and HTTPResponseCode while leaving existing snake_case unchanged. Fix naming.py without changing the tests.",
+      "setup_files": {
+        "README.md": "# Handle acronyms in snake_case\n\nConvert CamelCase/PascalCase to snake_case, handling acronyms like HTTPServer and HTTPResponseCode while leaving existing snake_case unchanged. Fix naming.py without changing the tests.\n",
+        "naming.py": "import re\n\n\ndef camel_to_snake(name: str) -> str:\n    return re.sub(r\"(?<!^)(?=[A-Z])\", \"_\", name).lower()\n",
+        "tests/test_visible.py": "from naming import camel_to_snake\n\n\ndef test_camel() -> None:\n    assert camel_to_snake(\"camelCase\") == \"camel_case\"\n\n\ndef test_pascal() -> None:\n    assert camel_to_snake(\"PascalCase\") == \"pascal_case\"\n\n\ndef test_acronym() -> None:\n    assert camel_to_snake(\"HTTPServer\") == \"http_server\"\n\n\ndef test_already_snake() -> None:\n    assert camel_to_snake(\"already_snake\") == \"already_snake\"\n"
+      },
+      "scoring_files": {
+        "tests/test_visible.py": "from naming import camel_to_snake\n\n\ndef test_camel() -> None:\n    assert camel_to_snake(\"camelCase\") == \"camel_case\"\n\n\ndef test_pascal() -> None:\n    assert camel_to_snake(\"PascalCase\") == \"pascal_case\"\n\n\ndef test_acronym() -> None:\n    assert camel_to_snake(\"HTTPServer\") == \"http_server\"\n\n\ndef test_already_snake() -> None:\n    assert camel_to_snake(\"already_snake\") == \"already_snake\"\n",
+        "tests/test_hidden.py": "from naming import camel_to_snake\n\n\ndef test_multiple_acronyms() -> None:\n    assert camel_to_snake(\"HTTPResponseCode\") == \"http_response_code\"\n\n\ndef test_digit_boundary() -> None:\n    assert camel_to_snake(\"getURL2\") == \"get_url2\"\n"
+      },
+      "scorers": [
+        {
+          "type": "command_exit_code",
+          "command": [
+            "{python}",
+            "-m",
+            "pytest",
+            "-q",
+            "--noconftest",
+            "-o",
+            "addopts=",
+            "tests"
+          ],
+          "expected_exit_code": 0,
+          "timeout_seconds": 120
+        }
+      ],
+      "timeout_seconds": 180,
+      "tags": [
+        "code",
+        "pytest"
+      ]
+    },
+    {
+      "id": "parse-size",
+      "title": "Parse binary size strings",
+      "prompt": "Parse binary size strings such as '10B', '2KB', '2.5MB', and '1gb' into integer bytes using 1024 multipliers. Accept case-insensitive units and spaces; raise ValueError on invalid input. Fix sizes.py without editing the tests.",
+      "setup_files": {
+        "README.md": "# Parse binary size strings\n\nParse binary size strings such as '10B', '2KB', '2.5MB', and '1gb' into integer bytes using 1024 multipliers. Accept case-insensitive units and spaces; raise ValueError on invalid input. Fix sizes.py without editing the tests.\n",
+        "sizes.py": "def parse_size(text: str) -> int:\n    value = text.strip().upper()\n    if value.endswith(\"KB\"):\n        return int(value[:-2]) * 1024\n    return int(value)\n",
+        "tests/test_visible.py": "import pytest\n\nfrom sizes import parse_size\n\n\ndef test_bytes() -> None:\n    assert parse_size(\"10B\") == 10\n\n\ndef test_kilobytes() -> None:\n    assert parse_size(\"2KB\") == 2048\n\n\ndef test_decimal_megabytes() -> None:\n    assert parse_size(\"2.5MB\") == 2621440\n\n\ndef test_invalid() -> None:\n    with pytest.raises(ValueError):\n        parse_size(\"abc\")\n"
+      },
+      "scoring_files": {
+        "tests/test_visible.py": "import pytest\n\nfrom sizes import parse_size\n\n\ndef test_bytes() -> None:\n    assert parse_size(\"10B\") == 10\n\n\ndef test_kilobytes() -> None:\n    assert parse_size(\"2KB\") == 2048\n\n\ndef test_decimal_megabytes() -> None:\n    assert parse_size(\"2.5MB\") == 2621440\n\n\ndef test_invalid() -> None:\n    with pytest.raises(ValueError):\n        parse_size(\"abc\")\n",
+        "tests/test_hidden.py": "import pytest\n\nfrom sizes import parse_size\n\n\ndef test_gigabytes_and_case() -> None:\n    assert parse_size(\"1gb\") == 1024**3\n\n\ndef test_invalid_unit() -> None:\n    with pytest.raises(ValueError):\n        parse_size(\"5XB\")\n"
+      },
+      "scorers": [
+        {
+          "type": "command_exit_code",
+          "command": [
+            "{python}",
+            "-m",
+            "pytest",
+            "-q",
+            "--noconftest",
+            "-o",
+            "addopts=",
+            "tests"
+          ],
+          "expected_exit_code": 0,
+          "timeout_seconds": 120
+        }
+      ],
+      "timeout_seconds": 180,
+      "tags": [
+        "code",
+        "pytest"
+      ]
+    },
+    {
+      "id": "matrix-transpose",
+      "title": "Transpose a matrix",
+      "prompt": "Return the transpose as a list of lists, preserving rectangular shape; return [] for an empty matrix. Fix matrices.py without editing the tests.",
+      "setup_files": {
+        "README.md": "# Transpose a matrix\n\nReturn the transpose as a list of lists, preserving rectangular shape; return [] for an empty matrix. Fix matrices.py without editing the tests.\n",
+        "matrices.py": "def transpose(matrix):\n    return list(zip(*matrix))\n",
+        "tests/test_visible.py": "from matrices import transpose\n\n\ndef test_square() -> None:\n    assert transpose([[1, 2], [3, 4]]) == [[1, 3], [2, 4]]\n\n\ndef test_rectangular() -> None:\n    assert transpose([[1, 2, 3], [4, 5, 6]]) == [[1, 4], [2, 5], [3, 6]]\n\n\ndef test_empty() -> None:\n    assert transpose([]) == []\n"
+      },
+      "scoring_files": {
+        "tests/test_visible.py": "from matrices import transpose\n\n\ndef test_square() -> None:\n    assert transpose([[1, 2], [3, 4]]) == [[1, 3], [2, 4]]\n\n\ndef test_rectangular() -> None:\n    assert transpose([[1, 2, 3], [4, 5, 6]]) == [[1, 4], [2, 5], [3, 6]]\n\n\ndef test_empty() -> None:\n    assert transpose([]) == []\n",
+        "tests/test_hidden.py": "from matrices import transpose\n\n\ndef test_single_row() -> None:\n    assert transpose([[1, 2, 3]]) == [[1], [2], [3]]\n\n\ndef test_single_column() -> None:\n    assert transpose([[1], [2], [3]]) == [[1, 2, 3]]\n"
+      },
+      "scorers": [
+        {
+          "type": "command_exit_code",
+          "command": [
+            "{python}",
+            "-m",
+            "pytest",
+            "-q",
+            "--noconftest",
+            "-o",
+            "addopts=",
+            "tests"
+          ],
+          "expected_exit_code": 0,
+          "timeout_seconds": 120
+        }
+      ],
+      "timeout_seconds": 180,
+      "tags": [
+        "code",
+        "pytest"
+      ]
+    },
+    {
+      "id": "compound-interest",
+      "title": "Fix compound interest",
+      "prompt": "Implement compound interest as P * (1 + rate/n) ** (n * years), with n defaulting to 1. Raise ValueError if compounds_per_year <= 0. Fix finance.py without changing the tests.",
+      "setup_files": {
+        "README.md": "# Fix compound interest\n\nImplement compound interest as P * (1 + rate/n) ** (n * years), with n defaulting to 1. Raise ValueError if compounds_per_year <= 0. Fix finance.py without changing the tests.\n",
+        "finance.py": "def compound_interest(principal, rate, years, compounds_per_year=1):\n    return principal * (1 + rate * years)\n",
+        "tests/test_visible.py": "import pytest\n\nfrom finance import compound_interest\n\n\ndef test_annual() -> None:\n    assert compound_interest(1000, 0.05, 2) == pytest.approx(1102.5)\n\n\ndef test_monthly() -> None:\n    assert compound_interest(1000, 0.06, 1, 12) == pytest.approx(\n        1061.6778, rel=1e-4\n    )\n\n\ndef test_zero_years() -> None:\n    assert compound_interest(1000, 0.05, 0) == pytest.approx(1000.0)\n\n\ndef test_invalid_compounding() -> None:\n    with pytest.raises(ValueError):\n        compound_interest(1000, 0.05, 1, 0)\n"
+      },
+      "scoring_files": {
+        "tests/test_visible.py": "import pytest\n\nfrom finance import compound_interest\n\n\ndef test_annual() -> None:\n    assert compound_interest(1000, 0.05, 2) == pytest.approx(1102.5)\n\n\ndef test_monthly() -> None:\n    assert compound_interest(1000, 0.06, 1, 12) == pytest.approx(\n        1061.6778, rel=1e-4\n    )\n\n\ndef test_zero_years() -> None:\n    assert compound_interest(1000, 0.05, 0) == pytest.approx(1000.0)\n\n\ndef test_invalid_compounding() -> None:\n    with pytest.raises(ValueError):\n        compound_interest(1000, 0.05, 1, 0)\n",
+        "tests/test_hidden.py": "import pytest\n\nfrom finance import compound_interest\n\n\ndef test_zero_principal() -> None:\n    assert compound_interest(0, 0.07, 10) == 0.0\n\n\ndef test_quarterly() -> None:\n    assert compound_interest(2000, 0.04, 3, 4) == pytest.approx(\n        2253.65, rel=1e-4\n    )\n"
+      },
+      "scorers": [
+        {
+          "type": "command_exit_code",
+          "command": [
+            "{python}",
+            "-m",
+            "pytest",
+            "-q",
+            "--noconftest",
+            "-o",
+            "addopts=",
+            "tests"
+          ],
+          "expected_exit_code": 0,
+          "timeout_seconds": 120
+        }
+      ],
+      "timeout_seconds": 180,
+      "tags": [
+        "code",
+        "pytest"
+      ]
+    },
+    {
+      "id": "csv-line-parser",
+      "title": "Parse CSV with quoted fields",
+      "prompt": "Parse a single CSV line per standard CSV rules: quoted fields may contain commas and doubled quotes. Fix csvline.py without editing the tests.",
+      "setup_files": {
+        "README.md": "# Parse CSV with quoted fields\n\nParse a single CSV line per standard CSV rules: quoted fields may contain commas and doubled quotes. Fix csvline.py without editing the tests.\n",
+        "csvline.py": "def parse_csv_line(line):\n    return [part.strip() for part in line.split(\",\")]\n",
+        "tests/test_visible.py": "from csvline import parse_csv_line\n\n\ndef test_simple() -> None:\n    assert parse_csv_line(\"a,b,c\") == [\"a\", \"b\", \"c\"]\n\n\ndef test_quoted_comma() -> None:\n    assert parse_csv_line('a,\"b,c\",d') == [\"a\", \"b,c\", \"d\"]\n\n\ndef test_escaped_quote() -> None:\n    assert parse_csv_line('a,\"b\"\"c\",d') == [\"a\", 'b\"c', \"d\"]\n"
+      },
+      "scoring_files": {
+        "tests/test_visible.py": "from csvline import parse_csv_line\n\n\ndef test_simple() -> None:\n    assert parse_csv_line(\"a,b,c\") == [\"a\", \"b\", \"c\"]\n\n\ndef test_quoted_comma() -> None:\n    assert parse_csv_line('a,\"b,c\",d') == [\"a\", \"b,c\", \"d\"]\n\n\ndef test_escaped_quote() -> None:\n    assert parse_csv_line('a,\"b\"\"c\",d') == [\"a\", 'b\"c', \"d\"]\n",
+        "tests/test_hidden.py": "from csvline import parse_csv_line\n\n\ndef test_empty_line() -> None:\n    assert parse_csv_line(\"\") == []\n\n\ndef test_trailing_comma() -> None:\n    assert parse_csv_line(\"a,b,\") == [\"a\", \"b\", \"\"]\n"
+      },
+      "scorers": [
+        {
+          "type": "command_exit_code",
+          "command": [
+            "{python}",
+            "-m",
+            "pytest",
+            "-q",
+            "--noconftest",
+            "-o",
+            "addopts=",
+            "tests"
+          ],
+          "expected_exit_code": 0,
+          "timeout_seconds": 120
+        }
+      ],
+      "timeout_seconds": 180,
+      "tags": [
+        "code",
+        "pytest"
+      ]
+    },
+    {
+      "id": "review-sql-injection",
+      "title": "Review SQL query construction",
+      "prompt": "Review the Python code in users.py. Identify the main correctness or security issue. Write your findings to review.md. Start each finding with the exact function name followed by a colon and a short issue category. Do not modify users.py.",
+      "setup_files": {
+        "users.py": "def get_user(conn, username):\n    query = f\"SELECT * FROM users WHERE username = '{username}'\"\n    return conn.execute(query).fetchone()\n"
+      },
+      "scorers": [
+        {
+          "type": "file_contains",
+          "path": "review.md",
+          "text": "get_user"
+        },
+        {
+          "type": "file_regex",
+          "path": "review.md",
+          "pattern": "(?i)(sql injection|injection|parameteri[sz]ed|f-string)"
+        }
+      ],
+      "timeout_seconds": 120,
+      "tags": [
+        "review"
+      ]
+    },
+    {
+      "id": "review-hardcoded-secret",
+      "title": "Review an API client",
+      "prompt": "Review the Python code in client.py. Identify the main correctness or security issue. Write your findings to review.md. Start each finding with the exact function name followed by a colon and a short issue category. Do not modify client.py.",
+      "setup_files": {
+        "client.py": "API_KEY = \"sk-live-1234567890abcdef\"\n\n\ndef connect():\n    return Client(api_key=API_KEY)\n"
+      },
+      "scorers": [
+        {
+          "type": "file_contains",
+          "path": "review.md",
+          "text": "connect"
+        },
+        {
+          "type": "file_regex",
+          "path": "review.md",
+          "pattern": "(?i)(hard[- ]?coded|secret|credential|environment variable|plaintext)"
+        }
+      ],
+      "timeout_seconds": 120,
+      "tags": [
+        "review"
+      ]
+    },
+    {
+      "id": "review-path-traversal",
+      "title": "Review report loading",
+      "prompt": "Review the Python code in reports.py. Identify the main correctness or security issue. Write your findings to review.md. Start each finding with the exact function name followed by a colon and a short issue category. Do not modify reports.py.",
+      "setup_files": {
+        "reports.py": "import os\n\n\ndef read_report(base_dir, filename):\n    path = os.path.join(base_dir, filename)\n    with open(path, \"r\") as handle:\n        return handle.read()\n"
+      },
+      "scorers": [
+        {
+          "type": "file_contains",
+          "path": "review.md",
+          "text": "read_report"
+        },
+        {
+          "type": "file_regex",
+          "path": "review.md",
+          "pattern": "(?i)(path traversal|traversal|\\.\\.|sanitize|validate.*filename|normalize)"
+        }
+      ],
+      "timeout_seconds": 120,
+      "tags": [
+        "review"
+      ]
+    },
+    {
+      "id": "review-mutable-default",
+      "title": "Review a reusable bucket",
+      "prompt": "Review the Python code in items.py. Identify the main correctness or security issue. Write your findings to review.md. Start each finding with the exact function name followed by a colon and a short issue category. Do not modify items.py.",
+      "setup_files": {
+        "items.py": "def add_item(item, bucket=[]):\n    bucket.append(item)\n    return bucket\n"
+      },
+      "scorers": [
+        {
+          "type": "file_contains",
+          "path": "review.md",
+          "text": "add_item"
+        },
+        {
+          "type": "file_regex",
+          "path": "review.md",
+          "pattern": "(?i)(mutable default|mutable.*argument|shared.*default|default list|default argument)"
+        }
+      ],
+      "timeout_seconds": 120,
+      "tags": [
+        "review"
+      ]
+    },
+    {
+      "id": "review-off-by-one",
+      "title": "Review pagination",
+      "prompt": "Review the Python code in pagination.py. Identify the main correctness or security issue. Write your findings to review.md. Start each finding with the exact function name followed by a colon and a short issue category. Do not modify pagination.py.",
+      "setup_files": {
+        "pagination.py": "def paginate(items, page, page_size):\n    start = page * page_size\n    end = start + page_size - 1\n    return items[start:end]\n"
+      },
+      "scorers": [
+        {
+          "type": "file_contains",
+          "path": "review.md",
+          "text": "paginate"
+        },
+        {
+          "type": "file_regex",
+          "path": "review.md",
+          "pattern": "(?i)(off[- ]by[- ]one|slice|end index|boundary|excludes?)"
+        }
+      ],
+      "timeout_seconds": 120,
+      "tags": [
+        "review"
+      ]
+    },
+    {
+      "id": "review-exception-swallowing",
+      "title": "Review config loading",
+      "prompt": "Review the Python code in config.py. Identify the main correctness or security issue. Write your findings to review.md. Start each finding with the exact function name followed by a colon and a short issue category. Do not modify config.py.",
+      "setup_files": {
+        "config.py": "def load_config(path):\n    try:\n        with open(path) as handle:\n            return handle.read()\n    except Exception:\n        return None\n"
+      },
+      "scorers": [
+        {
+          "type": "file_contains",
+          "path": "review.md",
+          "text": "load_config"
+        },
+        {
+          "type": "file_regex",
+          "path": "review.md",
+          "pattern": "(?i)(swallow|silently|silent|broad except|exception.*ignored|error.*hidden)"
+        }
+      ],
+      "timeout_seconds": 120,
+      "tags": [
+        "review"
+      ]
+    },
+    {
+      "id": "review-resource-leak",
+      "title": "Review file reading",
+      "prompt": "Review the Python code in files.py. Identify the main correctness or security issue. Write your findings to review.md. Start each finding with the exact function name followed by a colon and a short issue category. Do not modify files.py.",
+      "setup_files": {
+        "files.py": "def read_lines(path):\n    handle = open(path, \"r\")\n    return handle.readlines()\n"
+      },
+      "scorers": [
+        {
+          "type": "file_contains",
+          "path": "review.md",
+          "text": "read_lines"
+        },
+        {
+          "type": "file_regex",
+          "path": "review.md",
+          "pattern": "(?i)(resource leak|not closed|never closed|close\\(\\)|context manager|with open)"
+        }
+      ],
+      "timeout_seconds": 120,
+      "tags": [
+        "review"
+      ]
+    },
+    {
+      "id": "review-insecure-random",
+      "title": "Review token generation",
+      "prompt": "Review the Python code in tokens.py. Identify the main correctness or security issue. Write your findings to review.md. Start each finding with the exact function name followed by a colon and a short issue category. Do not modify tokens.py.",
+      "setup_files": {
+        "tokens.py": "import random\nimport string\n\n\ndef generate_token(length=16):\n    alphabet = string.ascii_letters + string.digits\n    return \"\".join(random.choice(alphabet) for _ in range(length))\n"
+      },
+      "scorers": [
+        {
+          "type": "file_contains",
+          "path": "review.md",
+          "text": "generate_token"
+        },
+        {
+          "type": "file_regex",
+          "path": "review.md",
+          "pattern": "(?i)(insecure|not.*secure|secrets|cryptographic|predictable)"
+        }
+      ],
+      "timeout_seconds": 120,
+      "tags": [
+        "review"
+      ]
+    },
+    {
+      "id": "review-redos",
+      "title": "Review email validation",
+      "prompt": "Review the Python code in validation.py. Identify the main correctness or security issue. Write your findings to review.md. Start each finding with the exact function name followed by a colon and a short issue category. Do not modify validation.py.",
+      "setup_files": {
+        "validation.py": "import re\n\n\ndef validate_email(value):\n    return re.fullmatch(r\"([a-zA-Z0-9]+)+@example\\.com\", value) is not None\n"
+      },
+      "scorers": [
+        {
+          "type": "file_contains",
+          "path": "review.md",
+          "text": "validate_email"
+        },
+        {
+          "type": "file_regex",
+          "path": "review.md",
+          "pattern": "(?i)(redos|catastrophic|backtracking|nested quantifier)"
+        }
+      ],
+      "timeout_seconds": 120,
+      "tags": [
+        "review"
+      ]
+    },
+    {
+      "id": "review-race-condition",
+      "title": "Review a counter",
+      "prompt": "Review the Python code in counter.py. Identify the main correctness or security issue. Write your findings to review.md. Start each finding with the exact function name followed by a colon and a short issue category. Do not modify counter.py.",
+      "setup_files": {
+        "counter.py": "class Counter:\n    def __init__(self):\n        self.value = 0\n\n    def increment(self):\n        current = self.value\n        self.value = current + 1\n"
+      },
+      "scorers": [
+        {
+          "type": "file_contains",
+          "path": "review.md",
+          "text": "increment"
+        },
+        {
+          "type": "file_regex",
+          "path": "review.md",
+          "pattern": "(?i)(race|thread|lock|atomic|concurren)"
+        }
+      ],
+      "timeout_seconds": 120,
+      "tags": [
+        "review"
+      ]
+    },
+    {
+      "id": "review-insecure-deserialization",
+      "title": "Review session loading",
+      "prompt": "Review the Python code in session.py. Identify the main correctness or security issue. Write your findings to review.md. Start each finding with the exact function name followed by a colon and a short issue category. Do not modify session.py.",
+      "setup_files": {
+        "session.py": "import pickle\n\n\ndef load_session(raw):\n    return pickle.loads(raw)\n"
+      },
+      "scorers": [
+        {
+          "type": "file_contains",
+          "path": "review.md",
+          "text": "load_session"
+        },
+        {
+          "type": "file_regex",
+          "path": "review.md",
+          "pattern": "(?i)(pickle|deseriali[sz]|untrusted|arbitrary code|remote code)"
+        }
+      ],
+      "timeout_seconds": 120,
+      "tags": [
+        "review"
+      ]
+    },
+    {
+      "id": "review-ssrf",
+      "title": "Review URL fetching",
+      "prompt": "Review the Python code in preview.py. Identify the main correctness or security issue. Write your findings to review.md. Start each finding with the exact function name followed by a colon and a short issue category. Do not modify preview.py.",
+      "setup_files": {
+        "preview.py": "import requests\n\n\ndef fetch_preview(url):\n    response = requests.get(url, timeout=5)\n    response.raise_for_status()\n    return response.text[:200]\n"
+      },
+      "scorers": [
+        {
+          "type": "file_contains",
+          "path": "review.md",
+          "text": "fetch_preview"
+        },
+        {
+          "type": "file_regex",
+          "path": "review.md",
+          "pattern": "(?i)(ssrf|server[- ]side request|allowlist|internal network|validate.*url)"
+        }
+      ],
+      "timeout_seconds": 120,
+      "tags": [
+        "review"
+      ]
+    },
+    {
+      "id": "review-open-redirect",
+      "title": "Review redirect selection",
+      "prompt": "Review the Python code in redirects.py. Identify the main correctness or security issue. Write your findings to review.md. Start each finding with the exact function name followed by a colon and a short issue category. Do not modify redirects.py.",
+      "setup_files": {
+        "redirects.py": "def next_url(request):\n    return request.args.get(\"next\", \"/\")\n"
+      },
+      "scorers": [
+        {
+          "type": "file_contains",
+          "path": "review.md",
+          "text": "next_url"
+        },
+        {
+          "type": "file_regex",
+          "path": "review.md",
+          "pattern": "(?i)(open redirect|redirect|allowlist|validate)"
+        }
+      ],
+      "timeout_seconds": 120,
+      "tags": [
+        "review"
+      ]
+    },
+    {
+      "id": "review-timing-attack",
+      "title": "Review token comparison",
+      "prompt": "Review the Python code in auth.py. Identify the main correctness or security issue. Write your findings to review.md. Start each finding with the exact function name followed by a colon and a short issue category. Do not modify auth.py.",
+      "setup_files": {
+        "auth.py": "def check_token(expected, provided):\n    return expected == provided\n"
+      },
+      "scorers": [
+        {
+          "type": "file_contains",
+          "path": "review.md",
+          "text": "check_token"
+        },
+        {
+          "type": "file_regex",
+          "path": "review.md",
+          "pattern": "(?i)(timing attack|timing|compare_digest|constant[- ]time)"
+        }
+      ],
+      "timeout_seconds": 120,
+      "tags": [
+        "review"
+      ]
+    },
+    {
+      "id": "review-integer-division",
+      "title": "Review an average calculation",
+      "prompt": "Review the Python code in stats.py. Identify the main correctness or security issue. Write your findings to review.md. Start each finding with the exact function name followed by a colon and a short issue category. Do not modify stats.py.",
+      "setup_files": {
+        "stats.py": "def average(scores):\n    if not scores:\n        return 0\n    return sum(scores) // len(scores)\n"
+      },
+      "scorers": [
+        {
+          "type": "file_contains",
+          "path": "review.md",
+          "text": "average"
+        },
+        {
+          "type": "file_regex",
+          "path": "review.md",
+          "pattern": "(?i)(integer division|floor division|truncat|precision|float)"
+        }
+      ],
+      "timeout_seconds": 120,
+      "tags": [
+        "review"
+      ]
+    },
+    {
+      "id": "review-mutation-during-iteration",
+      "title": "Review list cleanup",
+      "prompt": "Review the Python code in cleanup.py. Identify the main correctness or security issue. Write your findings to review.md. Start each finding with the exact function name followed by a colon and a short issue category. Do not modify cleanup.py.",
+      "setup_files": {
+        "cleanup.py": "def remove_even(numbers):\n    for number in numbers:\n        if number % 2 == 0:\n            numbers.remove(number)\n    return numbers\n"
+      },
+      "scorers": [
+        {
+          "type": "file_contains",
+          "path": "review.md",
+          "text": "remove_even"
+        },
+        {
+          "type": "file_regex",
+          "path": "review.md",
+          "pattern": "(?i)(mutation|modif.*iterat|iteration|copy|skip)"
+        }
+      ],
+      "timeout_seconds": 120,
+      "tags": [
+        "review"
+      ]
+    },
+    {
+      "id": "review-none-deref",
+      "title": "Review profile access",
+      "prompt": "Review the Python code in profiles.py. Identify the main correctness or security issue. Write your findings to review.md. Start each finding with the exact function name followed by a colon and a short issue category. Do not modify profiles.py.",
+      "setup_files": {
+        "profiles.py": "def get_domain(user):\n    return user[\"email\"].split(\"@\")[1].lower()\n"
+      },
+      "scorers": [
+        {
+          "type": "file_contains",
+          "path": "review.md",
+          "text": "get_domain"
+        },
+        {
+          "type": "file_regex",
+          "path": "review.md",
+          "pattern": "(?i)(none|attributeerror|missing.*key|keyerror|guard|check.*user)"
+        }
+      ],
+      "timeout_seconds": 120,
+      "tags": [
+        "review"
+      ]
+    },
+    {
+      "id": "review-always-true",
+      "title": "Review an admin check",
+      "prompt": "Review the Python code in permissions.py. Identify the main correctness or security issue. Write your findings to review.md. Start each finding with the exact function name followed by a colon and a short issue category. Do not modify permissions.py.",
+      "setup_files": {
+        "permissions.py": "def is_admin(role):\n    return role == \"admin\" or \"administrator\"\n"
+      },
+      "scorers": [
+        {
+          "type": "file_contains",
+          "path": "review.md",
+          "text": "is_admin"
+        },
+        {
+          "type": "file_regex",
+          "path": "review.md",
+          "pattern": "(?i)(always (true|truthy)|truthy|or .*string|precedence|boolean)"
+        }
+      ],
+      "timeout_seconds": 120,
+      "tags": [
+        "review"
+      ]
+    },
+    {
+      "id": "review-missing-validation",
+      "title": "Review a bank transfer",
+      "prompt": "Review the Python code in banking.py. Identify the main correctness or security issue. Write your findings to review.md. Start each finding with the exact function name followed by a colon and a short issue category. Do not modify banking.py.",
+      "setup_files": {
+        "banking.py": "def transfer(balance, amount):\n    return balance - amount\n"
+      },
+      "scorers": [
+        {
+          "type": "file_contains",
+          "path": "review.md",
+          "text": "transfer"
+        },
+        {
+          "type": "file_regex",
+          "path": "review.md",
+          "pattern": "(?i)(negative|validate|validation|insufficient|overdraw|balance)"
+        }
+      ],
+      "timeout_seconds": 120,
+      "tags": [
+        "review"
+      ]
+    },
+    {
+      "id": "review-shell-injection",
+      "title": "Review a shell check",
+      "prompt": "Review the Python code in checks.py. Identify the main correctness or security issue. Write your findings to review.md. Start each finding with the exact function name followed by a colon and a short issue category. Do not modify checks.py.",
+      "setup_files": {
+        "checks.py": "import subprocess\n\n\ndef run_check(filename):\n    completed = subprocess.run(\n        f\"grep TODO {filename}\",\n        shell=True,\n        capture_output=True,\n        text=True,\n    )\n    return completed.stdout\n"
+      },
+      "scorers": [
+        {
+          "type": "file_contains",
+          "path": "review.md",
+          "text": "run_check"
+        },
+        {
+          "type": "file_regex",
+          "path": "review.md",
+          "pattern": "(?i)(command injection|shell injection|shell=true|injection|untrusted)"
+        }
+      ],
+      "timeout_seconds": 120,
+      "tags": [
+        "review"
+      ]
+    }
+  ]
+}

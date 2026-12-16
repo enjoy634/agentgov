@@ -39,6 +39,7 @@ class RunSummary(BaseModel):
     completion_tokens: int
     cost_usd: float
     mean_task_seconds: float
+    failure_taxonomy: dict[str, int] = Field(default_factory=dict)
 
 
 class RunReport(BaseModel):
@@ -67,6 +68,7 @@ class RunReport(BaseModel):
             mean_task_seconds=(
                 sum(result.duration_seconds for result in counted) / total if total else 0.0
             ),
+            failure_taxonomy=_failure_taxonomy(counted),
         )
         return cls(metadata=metadata, summary=summary, results=counted)
 
@@ -84,6 +86,14 @@ def wilson_interval(successes: int, trials: int, z: float = 1.96) -> tuple[float
         / denominator
     )
     return max(0.0, centre - margin), min(1.0, centre + margin)
+
+
+def _failure_taxonomy(results: Sequence[TaskResult]) -> dict[str, int]:
+    counts: dict[str, int] = {}
+    for result in results:
+        if result.failure_category is not None:
+            counts[result.failure_category] = counts.get(result.failure_category, 0) + 1
+    return counts
 
 
 def _md_cell(value: object, *, limit: int = 220) -> str:
@@ -137,11 +147,24 @@ def render_markdown(report: RunReport) -> str:
         "interval is reported because task counts are small; this is not a multi-run variance "
         "estimate.",
         "",
-        "## Task results",
+        "## Failure taxonomy",
         "",
-        "| Task | Status | Detail | Duration (s) | Tokens (in/out) | Cost (USD) |",
-        "|---|---|---|---:|---:|---:|",
     ]
+    if summary.failure_taxonomy:
+        lines.extend(["| Category | Tasks |", "|---|---:|"])
+        for category, count in sorted(summary.failure_taxonomy.items()):
+            lines.append(f"| `{category}` | {count} |")
+    else:
+        lines.append("No failed, errored, or timed-out tasks in this run.")
+    lines.extend(
+        [
+            "",
+            "## Task results",
+            "",
+            "| Task | Status | Detail | Duration (s) | Tokens (in/out) | Cost (USD) |",
+            "|---|---|---|---:|---:|---:|",
+        ]
+    )
     for result in report.results:
         detail = result.detail
         if result.error:

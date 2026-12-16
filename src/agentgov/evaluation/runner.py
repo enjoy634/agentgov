@@ -26,6 +26,7 @@ class TaskResult(BaseModel):
     completion_tokens: int
     cost_usd: float
     error: str | None = None
+    failure_category: str | None = None
 
 
 class EvalRunner:
@@ -76,6 +77,7 @@ class EvalRunner:
                     completion_tokens=0,
                     cost_usd=0.0,
                     error=f"{type(exc).__name__}: {exc}",
+                    failure_category="setup_error",
                 )
             )
 
@@ -98,6 +100,7 @@ class EvalRunner:
                     completion_tokens=0,
                     cost_usd=0.0,
                     error=f"{type(exc).__name__}: {exc}",
+                    failure_category="executor_error",
                 )
             )
 
@@ -124,6 +127,7 @@ class EvalRunner:
                 passed=False,
                 detail="agent run timed out",
                 error=outcome.error,
+                failure_category="timeout",
             )
         if outcome.status != "finished":
             message = outcome.error or f"agent ended with status: {outcome.status}"
@@ -133,6 +137,19 @@ class EvalRunner:
                 passed=False,
                 detail=message,
                 error=message,
+                failure_category="agent_error",
+            )
+        try:
+            self._write_scoring_files(task, workspace_dir)
+        except Exception as exc:
+            message = f"{type(exc).__name__}: {exc}"
+            return TaskResult(
+                **base,
+                status="error",
+                passed=False,
+                detail="scoring setup failed",
+                error=message,
+                failure_category="scoring_setup_error",
             )
         try:
             score = await asyncio.to_thread(
@@ -152,12 +169,14 @@ class EvalRunner:
                 passed=False,
                 detail="scorer error",
                 error=message,
+                failure_category="scorer_error",
             )
         return TaskResult(
             **base,
             status="passed" if score.passed else "failed",
             passed=score.passed,
             detail=score.detail,
+            failure_category=None if score.passed else "task_failed",
         )
 
     @staticmethod
@@ -167,6 +186,13 @@ class EvalRunner:
                 shutil.rmtree(directory)
             directory.mkdir(parents=True, exist_ok=True)
         for relative, content in task.setup_files.items():
+            target = safe_workspace_path(workspace_dir, relative)
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text(content, encoding="utf-8")
+
+    @staticmethod
+    def _write_scoring_files(task: EvalTask, workspace_dir: Path) -> None:
+        for relative, content in task.scoring_files.items():
             target = safe_workspace_path(workspace_dir, relative)
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_text(content, encoding="utf-8")
