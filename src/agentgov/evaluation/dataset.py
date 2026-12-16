@@ -165,8 +165,11 @@ def load_dataset(path: str | Path) -> LoadedDataset:
     raw = dataset_path.read_bytes()
     data = json.loads(raw.decode("utf-8-sig"))
     dataset = EvalDataset.model_validate(data)
+    # Hash the decoded text bytes with canonical LF newlines and no UTF-8 BOM so
+    # checkout line-ending settings (CRLF vs LF) do not change dataset identity.
+    canonical = raw.removeprefix(b"\xef\xbb\xbf").replace(b"\r\n", b"\n").replace(b"\r", b"\n")
     return LoadedDataset(
         dataset=dataset,
         path=dataset_path,
-        sha256=hashlib.sha256(raw).hexdigest(),
+        sha256=hashlib.sha256(canonical).hexdigest(),
     )

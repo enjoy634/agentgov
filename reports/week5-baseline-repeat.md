@@ -1,7 +1,7 @@
 # AgentGov evaluation report
 
 - Dataset: `week5-real-tasks` (version `1.0.0`)
-- Dataset SHA-256: `d356e5d9f284ebc975302b648569627a26dfbc25151b5a15beb4298fbd340d1b`
+- Dataset SHA-256: `71bce2aaa5167dddb2ea7ecaeaa23c32adf18854d59ea187ba818e2842c90692`
 - Run ID: `20261216T045542Z-0b338c`
 - Started (UTC): 2026-12-16T04:55:42.110365+00:00
 - Finished (UTC): 2026-12-16T04:57:36.742016+00:00

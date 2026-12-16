@@ -66,6 +66,29 @@ def test_sample_dataset_is_valid() -> None:
     assert len(loaded.sha256) == 64
 
 
+def test_dataset_hash_is_independent_of_line_endings(tmp_path: Path) -> None:
+    path = tmp_path / "dataset.json"
+    text = json.dumps(
+        {
+            "name": "canonical",
+            "version": "1.0.0",
+            "tasks": [
+                {
+                    "id": "one",
+                    "prompt": "create out.txt",
+                    "scorers": [{"type": "file_exists", "path": "out.txt"}],
+                }
+            ],
+        },
+        indent=2,
+    )
+    path.write_text(text, encoding="utf-8")
+    lf_hash = load_dataset(path).sha256
+    path.write_bytes(b"\xef\xbb\xbf" + text.replace("\n", "\r\n").encode("utf-8"))
+    crlf_bom_hash = load_dataset(path).sha256
+    assert lf_hash == crlf_bom_hash
+
+
 def test_week5_dataset_shape() -> None:
     loaded = load_dataset(WEEK5_DATASET)
     tasks = loaded.dataset.tasks
