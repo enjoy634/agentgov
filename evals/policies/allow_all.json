@@ -1,0 +1,10 @@
+{
+  "rules": [
+    {
+      "name": "eval-allow-all",
+      "tool": "*",
+      "effect": "allow",
+      "priority": 0
+    }
+  ]
+}

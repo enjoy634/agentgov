@@ -56,6 +56,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 recorder.record_status,
                 policy_provider=load_policy_rules,
                 sandbox_image=(resolved.sandbox_image if resolved.sandbox_enabled else None),
+                condensation_max_events=resolved.context_compaction_max_events,
             )
         app.state.runtime = runtime
         logger.info("AgentGov started (environment=%s)", resolved.environment)

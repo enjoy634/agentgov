@@ -9,7 +9,7 @@ from typing import Any
 import pytest
 from pydantic import ValidationError
 
-from agentgov.evaluation.cli import main
+from agentgov.evaluation.cli import _load_policy_rules, main
 from agentgov.evaluation.dataset import (
     CommandExitCodeScorer,
     EvalDataset,
@@ -287,6 +287,69 @@ async def test_runner_bounds_concurrency(tmp_path: Path) -> None:
     assert all(result.status == "passed" for result in results)
     assert executor.max_active == 2
     assert sorted(executor.calls) == [f"task-{i}" for i in range(4)]
+
+
+async def test_runner_retries_non_passing_tasks_and_accumulates_usage(tmp_path: Path) -> None:
+    class _FlakyExecutor:
+        def __init__(self) -> None:
+            self.calls = 0
+
+        async def run(
+            self,
+            task: EvalTask,
+            *,
+            workspace_dir: Path,
+            state_dir: Path,
+        ) -> AgentOutcome:
+            self.calls += 1
+            content = "wrong" if self.calls == 1 else "good"
+            (workspace_dir / "out.txt").write_text(content, encoding="utf-8")
+            return AgentOutcome(
+                status="finished",
+                prompt_tokens=10,
+                completion_tokens=2,
+                cost_usd=0.001,
+            )
+
+    task = _task(
+        "retry",
+        scorers=[{"type": "file_contains", "path": "out.txt", "text": "good"}],
+    )
+    executor = _FlakyExecutor()
+    results = await EvalRunner(executor, max_attempts=2).run(_dataset(task), tmp_path / "run")
+    assert executor.calls == 2
+    result = results[0]
+    assert result.status == "passed"
+    assert result.attempts == 2
+    assert result.prompt_tokens == 20
+    assert result.completion_tokens == 4
+    assert result.cost_usd == pytest.approx(0.002)
+
+    executor = _FlakyExecutor()
+    results = await EvalRunner(executor, max_attempts=1).run(_dataset(task), tmp_path / "run-once")
+    assert executor.calls == 1
+    assert results[0].status == "failed"
+    assert results[0].attempts == 1
+
+
+def test_policy_loader_accepts_allow_rules_and_rejects_approval(tmp_path: Path) -> None:
+    allow_path = tmp_path / "allow.json"
+    allow_path.write_text(
+        '{"rules":[{"name":"allow-all","tool":"*","effect":"allow","priority":0}]}',
+        encoding="utf-8",
+    )
+    rules = _load_policy_rules(allow_path)
+    assert len(rules) == 1
+    assert rules[0].effect == "allow"
+    assert rules[0].project_id == "eval"
+
+    approval_path = tmp_path / "approval.json"
+    approval_path.write_text(
+        '{"rules":[{"name":"ask","tool":"terminal","effect":"require_approval"}]}',
+        encoding="utf-8",
+    )
+    with pytest.raises(ValueError, match="require_approval"):
+        _load_policy_rules(approval_path)
 
 
 def test_report_helpers_and_markdown() -> None:

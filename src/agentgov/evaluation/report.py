@@ -23,6 +23,9 @@ class RunMetadata(BaseModel):
     git_commit: str | None = None
     git_dirty: bool | None = None
     max_concurrency: int = Field(ge=1)
+    max_attempts: int = Field(default=1, ge=1)
+    compaction_max_events: int | None = None
+    governance_enabled: bool = False
     runs: int = Field(default=1, ge=1)
 
 
@@ -124,6 +127,9 @@ def render_markdown(report: RunReport) -> str:
         f"- Git commit: {metadata.git_commit or 'unknown'}"
         + (" (dirty working tree)" if metadata.git_dirty else ""),
         f"- Max concurrency: {metadata.max_concurrency}",
+        f"- Max attempts per task: {metadata.max_attempts}",
+        f"- Compaction max events: {metadata.compaction_max_events or 'disabled'}",
+        f"- Governance policy: {'enabled' if metadata.governance_enabled else 'disabled'}",
         f"- Runs: {metadata.runs}",
         "",
         "## Summary",
@@ -161,8 +167,8 @@ def render_markdown(report: RunReport) -> str:
             "",
             "## Task results",
             "",
-            "| Task | Status | Detail | Duration (s) | Tokens (in/out) | Cost (USD) |",
-            "|---|---|---|---:|---:|---:|",
+            "| Task | Status | Attempts | Detail | Duration (s) | Tokens (in/out) | Cost (USD) |",
+            "|---|---|---:|---|---:|---:|---:|",
         ]
     )
     for result in report.results:
@@ -170,7 +176,7 @@ def render_markdown(report: RunReport) -> str:
         if result.error:
             detail = f"{detail}: {result.error}" if detail else result.error
         lines.append(
-            f"| `{_md_cell(result.task_id, limit=80)}` | {result.status} | "
+            f"| `{_md_cell(result.task_id, limit=80)}` | {result.status} | {result.attempts} | "
             f"{_md_cell(detail)} | {result.duration_seconds:.2f} | "
             f"{result.prompt_tokens}/{result.completion_tokens} | ${result.cost_usd:.6f} |"
         )

@@ -81,6 +81,7 @@ class LocalSdkRuntime:
         conversation_factory: ConversationFactory | None = None,
         policy_provider: PolicyProvider | None = None,
         sandbox_image: str | None = None,
+        condensation_max_events: int | None = None,
     ) -> None:
         self._event_callback = event_callback
         self._status_callback = status_callback
@@ -88,6 +89,9 @@ class LocalSdkRuntime:
         self._factory = conversation_factory
         self._policy_provider = policy_provider
         self._sandbox_image = sandbox_image
+        if condensation_max_events is not None and condensation_max_events < 8:
+            raise ValueError("condensation_max_events must be at least 8")
+        self._condensation_max_events = condensation_max_events
         self._loop = asyncio.get_running_loop()
         self._items: asyncio.Queue[_QueueItem] = asyncio.Queue()
         self._pump_task: asyncio.Task[None] = asyncio.create_task(self._pump())
@@ -452,6 +456,15 @@ class LocalSdkRuntime:
             api_key=llm_settings.api_key,
             base_url=llm_settings.base_url,
         )
+        agent_kwargs: dict[str, Any] = {}
+        if self._condensation_max_events is not None:
+            from openhands.sdk import LLMSummarizingCondenser
+
+            condenser_llm = llm.model_copy(update={"usage_id": "condenser"})
+            agent_kwargs["condenser"] = LLMSummarizingCondenser(
+                llm=condenser_llm,
+                max_size=self._condensation_max_events,
+            )
         agent = Agent(
             llm=llm,
             tools=[
@@ -459,6 +472,7 @@ class LocalSdkRuntime:
                 Tool(name=FileEditorTool.name),
                 Tool(name=TaskTrackerTool.name),
             ],
+            **agent_kwargs,
         )
         conversation: Any
         if self._sandbox_image is not None:

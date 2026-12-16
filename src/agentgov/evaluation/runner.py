@@ -27,18 +27,32 @@ class TaskResult(BaseModel):
     cost_usd: float
     error: str | None = None
     failure_category: str | None = None
+    attempts: int = 1
 
 
 class EvalRunner:
-    def __init__(self, executor: AgentExecutor, *, max_concurrency: int = 1) -> None:
+    def __init__(
+        self,
+        executor: AgentExecutor,
+        *,
+        max_concurrency: int = 1,
+        max_attempts: int = 1,
+    ) -> None:
         if max_concurrency < 1:
             raise ValueError("max_concurrency must be at least 1")
+        if max_attempts < 1:
+            raise ValueError("max_attempts must be at least 1")
         self._executor = executor
         self._max_concurrency = max_concurrency
+        self._max_attempts = max_attempts
 
     @property
     def max_concurrency(self) -> int:
         return self._max_concurrency
+
+    @property
+    def max_attempts(self) -> int:
+        return self._max_attempts
 
     async def run(self, dataset: EvalDataset, run_dir: Path) -> list[TaskResult]:
         run_root = Path(run_dir)
@@ -53,6 +67,34 @@ class EvalRunner:
         return list(await asyncio.gather(*(guarded(task) for task in dataset.tasks)))
 
     async def _run_task(self, task: EvalTask, run_root: Path) -> TaskResult:
+        attempts = 0
+        prompt_tokens = 0
+        completion_tokens = 0
+        cost_usd = 0.0
+        duration_seconds = 0.0
+        result: TaskResult | None = None
+        for attempt in range(1, self._max_attempts + 1):
+            attempts = attempt
+            result = await self._run_task_once(task, run_root)
+            prompt_tokens += result.prompt_tokens
+            completion_tokens += result.completion_tokens
+            cost_usd += result.cost_usd
+            duration_seconds += result.duration_seconds
+            if result.status == "passed":
+                break
+        if result is None:
+            raise RuntimeError("no attempt was executed")
+        return result.model_copy(
+            update={
+                "attempts": attempts,
+                "prompt_tokens": prompt_tokens,
+                "completion_tokens": completion_tokens,
+                "cost_usd": cost_usd,
+                "duration_seconds": round(duration_seconds, 3),
+            }
+        )
+
+    async def _run_task_once(self, task: EvalTask, run_root: Path) -> TaskResult:
         workspace_dir = run_root / "workspaces" / task.id
         state_dir = run_root / "state" / task.id
         started = time.perf_counter()

@@ -29,6 +29,8 @@ class Settings(BaseSettings):
     workspace_root: str = "./data/workspaces"
     state_root: str = "./data/sessions"
     reports_root: str = "./reports"
+    # Optional SDK LLM-summarizing condenser trigger; None disables compaction.
+    context_compaction_max_events: int | None = Field(default=None, ge=8)
     # Required for project management and API-key bootstrap; never committed.
     admin_api_key: SecretStr | None = None
 

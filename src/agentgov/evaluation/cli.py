@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import json
 import subprocess
 import sys
 import time
@@ -16,7 +17,9 @@ from agentgov.evaluation.dataset import load_dataset
 from agentgov.evaluation.executor import SdkAgentExecutor
 from agentgov.evaluation.report import RunMetadata, RunReport, write_report_files
 from agentgov.evaluation.runner import EvalRunner
+from agentgov.models import PolicyEffect, PolicyRule
 from agentgov.runtime.base import RuntimeNotConfiguredError
+from agentgov.schemas import PolicyRuleCreate
 
 
 def _build_parser() -> argparse.ArgumentParser:
@@ -51,6 +54,24 @@ def _build_parser() -> argparse.ArgumentParser:
         help="Maximum tasks executed at once (default: 1).",
     )
     run_parser.add_argument("--model", default=None, help="Override LLM_MODEL.")
+    run_parser.add_argument(
+        "--max-attempts",
+        type=int,
+        default=1,
+        help="Retry non-passing tasks up to this many total attempts (default: 1).",
+    )
+    run_parser.add_argument(
+        "--compaction-max-events",
+        type=int,
+        default=None,
+        help="Enable SDK LLM-summarizing compaction at this event threshold (minimum 8).",
+    )
+    run_parser.add_argument(
+        "--policy-file",
+        type=Path,
+        default=None,
+        help="JSON policy rules; require_approval is not supported in non-interactive evaluation.",
+    )
     return parser
 
 
@@ -86,8 +107,38 @@ def _validate_command(path: Path) -> int:
     return 0
 
 
+def _load_policy_rules(path: Path) -> list[PolicyRule]:
+    data = json.loads(path.read_text(encoding="utf-8-sig"))
+    raw_rules = data.get("rules") if isinstance(data, dict) else data
+    if not isinstance(raw_rules, list) or not raw_rules:
+        raise ValueError("policy file must contain a non-empty rules list")
+    rules: list[PolicyRule] = []
+    for index, raw in enumerate(raw_rules, start=1):
+        if not isinstance(raw, dict):
+            raise ValueError(f"policy rule {index} must be an object")
+        validated = PolicyRuleCreate.model_validate(raw)
+        if validated.effect is PolicyEffect.REQUIRE_APPROVAL:
+            raise ValueError(
+                "require_approval rules are not supported by non-interactive evaluation"
+            )
+        rules.append(
+            PolicyRule(
+                id=f"eval-rule-{index}",
+                project_id="eval",
+                name=validated.name,
+                tool=validated.tool,
+                effect=validated.effect.value,
+                priority=validated.priority,
+                conditions=validated.conditions.model_dump(exclude_none=True),
+                enabled=validated.enabled,
+            )
+        )
+    return rules
+
+
 def _run_command(args: argparse.Namespace) -> int:
     loaded = load_dataset(args.dataset)
+    policy_rules = _load_policy_rules(args.policy_file) if args.policy_file else []
     run_id = f"{datetime.now(UTC).strftime('%Y%m%dT%H%M%SZ')}-{uuid.uuid4().hex[:6]}"
     run_dir: Path = args.run_dir or (Path(".eval-runs") / run_id)
     run_dir.mkdir(parents=True, exist_ok=True)
@@ -96,8 +147,16 @@ def _run_command(args: argparse.Namespace) -> int:
         args.json_output if args.json_output is not None else output.with_suffix(".json")
     )
 
-    executor = SdkAgentExecutor(model=args.model)
-    runner = EvalRunner(executor, max_concurrency=args.max_concurrency)
+    executor = SdkAgentExecutor(
+        model=args.model,
+        compaction_max_events=args.compaction_max_events,
+        policy_rules=policy_rules,
+    )
+    runner = EvalRunner(
+        executor,
+        max_concurrency=args.max_concurrency,
+        max_attempts=args.max_attempts,
+    )
     started_at = datetime.now(UTC)
     started_monotonic = time.perf_counter()
     results = asyncio.run(runner.run(loaded.dataset, run_dir))
@@ -117,6 +176,9 @@ def _run_command(args: argparse.Namespace) -> int:
         git_commit=git_commit,
         git_dirty=git_dirty,
         max_concurrency=runner.max_concurrency,
+        max_attempts=runner.max_attempts,
+        compaction_max_events=executor.compaction_max_events,
+        governance_enabled=executor.governance_enabled,
         runs=1,
     )
     report = RunReport.build(metadata, results)

@@ -11,6 +11,7 @@ from typing import Protocol
 
 from agentgov.config import LlmSettings
 from agentgov.evaluation.dataset import EvalTask
+from agentgov.models import PolicyRule
 from agentgov.runtime.base import RuntimeNotConfiguredError, SessionRuntimeSpec
 from agentgov.runtime.events import RuntimeEvent
 from agentgov.runtime.sdk import LocalSdkRuntime
@@ -93,6 +94,8 @@ class SdkAgentExecutor:
         *,
         llm_settings: LlmSettings | None = None,
         model: str | None = None,
+        compaction_max_events: int | None = None,
+        policy_rules: Sequence[PolicyRule] | None = None,
     ) -> None:
         settings = llm_settings or LlmSettings()
         if model is not None:
@@ -106,10 +109,22 @@ class SdkAgentExecutor:
                 "LLM_MODEL and LLM_API_KEY must be configured for SDK evaluation."
             )
         self._llm_settings = settings
+        if compaction_max_events is not None and compaction_max_events < 8:
+            raise ValueError("compaction_max_events must be at least 8")
+        self._compaction_max_events = compaction_max_events
+        self._policy_rules = tuple(policy_rules or ())
 
     @property
     def model_name(self) -> str:
         return self._llm_settings.model or ""
+
+    @property
+    def governance_enabled(self) -> bool:
+        return bool(self._policy_rules)
+
+    @property
+    def compaction_max_events(self) -> int | None:
+        return self._compaction_max_events
 
     async def run(
         self,
@@ -131,10 +146,15 @@ class SdkAgentExecutor:
             if status in _TERMINAL_STATUSES:
                 done.set()
 
+        async def provide_rules(_session_id: str) -> Sequence[PolicyRule]:
+            return self._policy_rules
+
         runtime = LocalSdkRuntime(
             on_event,
             on_status,
             llm_settings=self._llm_settings,
+            policy_provider=provide_rules if self._policy_rules else None,
+            condensation_max_events=self._compaction_max_events,
         )
         spec = SessionRuntimeSpec(
             session_id=session_id,
