@@ -209,6 +209,55 @@ Week 4 acceptance: 10 sample tasks run reproducibly; mock-based unit tests.
   [week4-summary.md](week4-summary.md) with limitations and evidence.
 - [x] CI green on the harness commit (`49584929911`: quality + agent-sdk jobs).
 
+## Week 5 (Real tasks, baseline, minimal console) — daily checklist
+
+**Status: complete (accelerated, 2026-12-16).** See [week5-summary.md](week5-summary.md).
+
+Week 5 acceptance: baseline report, failure taxonomy, one full web flow demoed.
+
+### Day 1 — Real code and review task set
+
+- [x] Add hidden scoring files (`scoring_files`, written only after the agent finishes and before
+  scoring) and failure taxonomy categories to the evaluation harness (2026-12-16).
+- [x] Generate `evals/week5_real_tasks.json`: 20 small Python code tasks with visible tests plus
+  hidden pytest checks and 20 seeded review tasks with deterministic keyword checks, via
+  `scripts/build_week5_dataset.py`. Every code task is self-checked: starter fails, reference passes.
+
+### Day 2 — Baseline and stability repeat
+
+- [x] Run the 40-task baseline on clean commit `91fd79b` with `deepseek/deepseek-flash`: **39/40**,
+  1 `task_failed`, 1,935,213 prompt / 67,580 completion tokens, $0.068347, 152.25s, concurrency 4;
+  committed [reports/week5-baseline.md](../reports/week5-baseline.md) + JSON (2026-12-16).
+  The failure is `csv-line-parser` (`parse_csv_line("")` returned `['']`; hidden test expects `[]`).
+- [x] Run a same-model, same-dataset stability repeat on clean commit `cb2db9b`: **40/40**,
+  1,829,893 prompt / 66,883 completion tokens, $0.066976, 114.63s; committed
+  [reports/week5-baseline-repeat.md](../reports/week5-baseline-repeat.md) + JSON. Explicitly a repeat,
+  not a candidate optimization. No failed tasks in the repeat.
+
+### Day 3 — Console backend
+
+- [x] Add `GET /api/v1/auth/me` (admin vs project-key identity), admin-only
+  `/api/v1/eval-reports` list/detail from `AGENTGOV_REPORTS_ROOT`, and static `/console/` serving
+  with `/` redirect; write `web/` assets and copy `web/`, `evals/`, `reports/` in the Dockerfile.
+- [x] Add API tests for identity, eval report permissions/traversal, and console serving;
+  **58 tests passing**. CI green on `5b2e3b1` (`49723792362`).
+
+### Day 4 — Console frontend and browser flow
+
+- [x] Implement session sidebar, new-session form, polling timeline, message send/stop, pending
+  approvals with approve/reject, and admin eval-diff view comparing report JSON files.
+- [x] Exercise the flow in a real browser against a local gateway with DeepSeek: connect as admin,
+  create session, send a command requiring approval, approve in the console, observe
+  `approval_decided`/`running`/`observation console-approval`/`finished`; Eval diff showed baseline vs
+  repeat with 1 improved task (`csv-line-parser`). Demo server logs had no errors.
+
+### Day 5 — Docs and weekly close
+
+- [x] Add Week 5 reports, [week5-summary.md](week5-summary.md), README/architecture/roadmap updates,
+  and document known limits (synthetic tasks, ambiguous baseline edge case, polling console,
+  admin-only eval diff, no DB eval persistence).
+- [x] Quality gates green locally; CI on the console commit is green.
+
 ## Notes on metrics
 
 - Report pass rate with confidence intervals (Wilson) when task counts are small, and state the number

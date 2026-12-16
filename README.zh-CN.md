@@ -12,9 +12,9 @@ AgentGov 构建在 [OpenHands Software Agent SDK](https://github.com/OpenHands/s
 补齐团队让 Agent 接触真实仓库前所需要的平台能力：项目隔离、基于确定性策略的工具控制、人工审批、
 配额、审计日志，以及可复现的评测对比。
 
-> **当前状态：第 4 周完成**：在第 3 周治理与 Docker 沙箱之上，新增评测 harness（数据集、评分器、
-> runner、报告与 `agentgov-eval` CLI）；第 5 周开始真实评测任务、基线与最小控制台，详见
-> [docs/roadmap.md](docs/roadmap.md)。本文档不声称任何尚未实现的能力。
+> **当前状态：第 5 周完成**：在第 4 周评测 harness、第 3 周治理与 Docker 沙箱之上，新增 40 个
+> 代码/评审任务、真实基线与最小 Web 控制台（时间线、审批、eval diff）；第 6 周开始上下文/重试优化
+> 与可观测性，详见 [docs/roadmap.md](docs/roadmap.md)。本文档不声称任何尚未实现的能力。
 
 ## 为什么做这个项目
 
@@ -51,12 +51,19 @@ AgentGov 构建在 [OpenHands Software Agent SDK](https://github.com/OpenHands/s
   通过率及 Wilson 95% 区间、逐任务结果和 token/成本。已提交的 10 个样例任务冒烟运行在
   `deepseek/deepseek-flash` 下 1 次运行通过 10/10，成本 $0.006982；它们只是 harness 验证任务，
   不是基准测试。
+- Week 5 基准与基线：`evals/week5_real_tasks.json` 包含 20 个小型 Python 代码任务（可见测试 +
+  `scoring_files` 隐藏 pytest 检查）与 20 个注入问题的评审任务。`deepseek/deepseek-flash` 的真实运行：
+  基线 **39/40**、成本 $0.068347；稳定性 repeat **40/40**、成本 $0.066976（各 1 次运行；repeat 不是
+  优化候选）。基线唯一失败为 `csv-line-parser`，已在报告 failure taxonomy 中分类。
+- 最小 Web 控制台（`/console/`）：用管理员或项目 API Key 连接，创建/选择会话、查看实时时间线、
+  批准/拒绝待审批批次，管理员还可读取配对评测报告并比较逐任务状态变化。已用真实浏览器针对本地网关
+  和 DeepSeek 走通“发送 → 审批 → finished → eval diff”流程。
 - OpenHands SDK runtime 适配层（本地工作线程、事件/状态有序投递）与确定性 fake 后端
   （测试用 `AGENTGOV_RUNTIME_BACKEND=fake`）。
 - Docker Compose（PostgreSQL + API）与 GitHub Actions CI。
 - `scripts/check_sdk.py`：验证 OpenHands SDK 可导入且提供所需工具。
 
-计划中（见 [docs/roadmap.md](docs/roadmap.md)）：真实评测任务与基线、可观测性、Web 控制台。
+计划中（见 [docs/roadmap.md](docs/roadmap.md)）：上下文/重试优化消融、可观测性、加固与发布。
 
 ## 快速开始
 
@@ -130,6 +137,26 @@ JSON 报告默认与 Markdown 同名并改为 `.json` 后缀。真实 10 任务�
 `.eval-runs/` 下并被 git 忽略。当前评测骨架使用本地 SDK runtime（不是 Docker 沙箱），因此文件评分器
 检查宿主机工作区；数据集与评分器均应按受信任代码对待。证据与限制见
 [docs/week4-summary.md](docs/week4-summary.md)。
+
+Week 5 任务集为 `evals/week5_real_tasks.json`（20 代码 + 20 评审，格式见
+[evals/README.md](evals/README.md)）。已提交基线与稳定性 repeat 报告：
+[reports/week5-baseline.md](reports/week5-baseline.md) 与
+[reports/week5-baseline-repeat.md](reports/week5-baseline-repeat.md)。基线 39/40（failure taxonomy
+中 1 个 `task_failed`），repeat 40/40；均为合成 mini 任务，不是外部基准。详见
+[docs/week5-summary.md](docs/week5-summary.md)。
+
+### Web 控制台（最小版）
+
+启动网关（真实会话需 agent 依赖组）并打开 <http://localhost:8000/console/>：
+
+```bash
+uv run --extra agent uvicorn agentgov.main:app --reload
+```
+
+使用管理员 Key（列出项目与 eval diff 需要）或项目 API Key 连接。控制台每 2.5 秒轮询会话事件，显示
+待审批批次与批准/拒绝按钮，并比较 `reports/` 中的 JSON 评测报告。它是最小操作界面：不支持创建项目/
+Key、编辑策略规则、SSE 流或数据库持久化评测运行；eval diff 仅管理员可用，读取
+`AGENTGOV_REPORTS_ROOT`（默认 `./reports`）。
 
 启动前先设置管理员 Key（用于项目管理和项目 Key 引导；生成方式：
 `python -c "import secrets; print(secrets.token_urlsafe(32))"`，并保存在 `.env` 中）：

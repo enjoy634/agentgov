@@ -1,8 +1,10 @@
 # Threat model (draft)
 
-Status: draft revised after Week 3. This is a working document, not a security certification.
-Week 3 implemented policy enforcement, approvals, RBAC, quotas, audit logs, and an optional Docker
-sandbox; see [Week 3 summary](../week3-summary.md) for evidence and limits.
+Status: draft revised after Week 5. This is a working document, not a security certification.
+Weeks 3–5 implemented policy enforcement, approvals, RBAC, quotas, audit logs, an optional Docker
+sandbox, an evaluation harness with committed baselines, and a minimal admin/project-key console;
+see [Week 3 summary](../week3-summary.md) and [Week 5 summary](../week5-summary.md) for evidence and
+limits.
 
 ## Assets
 
@@ -30,7 +32,7 @@ sandbox; see [Week 3 summary](../week3-summary.md) for evidence and limits.
 | Audit tampering | Operator deletes evidence of a denied action | **Implemented in part:** append-only `audit_logs` table with a service-level write path and owner-only read API; no update/delete API. Database-level immutability, export, signing, and logging of every policy denial/auth failure are not implemented. |
 | Cross-project access | Tenant A reads tenant B's session or dataset | **Implemented:** project-scoped queries, project API-key roles, admin-key separation, and 403 tests. |
 | Resource exhaustion | Long-running or runaway sessions burn budget | **Implemented in part:** project quotas for total sessions, concurrent active sessions, tokens, and cost; token/cost quota checks happen before each run. In-run hard caps and timeouts are not implemented yet. |
-| Evaluation cheating | Agent edits tests or scoring code | Evaluation runs in a clean environment; scorer/tests are outside the agent's write scope; results reviewed |
+| Evaluation cheating | Agent edits tests or scoring code | **Implemented in part:** hidden tests and canonical visible tests are written from `scoring_files` after the agent finishes, and pytest runs with `--noconftest`. Evaluation still runs the agent on the host with no sandbox isolation, so this is mitigation rather than a guarantee; synthetic mini-tasks and manual review remain part of the control. |
 | Supply chain | Compromised MCP server or dependency | Pinned versions and lockfile, dependency review, least-privilege tool config |
 | Data exposure via telemetry | Prompts or code sent to third-party observability | Payload capture off by default; opt-in scrubbed export; self-hostable telemetry |
 

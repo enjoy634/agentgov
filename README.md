@@ -13,9 +13,9 @@ and adds the layer teams need before letting agents touch real repositories: pro
 deterministic policy-based tool control, human approval, quotas, audit logs, and reproducible
 evaluation.
 
-> **Status:** Week 4 complete: the evaluation harness (datasets, scorers, runner, reports, and
-> `agentgov-eval` CLI) is added on top of the Week 3 governance and Docker sandbox work. Week 5
-> (real evaluation tasks, baseline, and a minimal console) is next; see
+> **Status:** Week 5 complete: a 40-task code/review set, a real baseline, and a minimal web console
+> (session timeline, approvals, eval diff) are added on top of the evaluation harness, governance,
+> and Docker sandbox work. Week 6 (context/retry optimization and observability) is next; see
 > [docs/roadmap.md](docs/roadmap.md). Nothing in this README claims behavior that is not implemented.
 
 ## Why AgentGov
@@ -63,18 +63,27 @@ evaluation.
   95% interval, per-task results, and token/cost totals. The committed 10-task sample smoke run passed
   10/10 in one run at $0.006982 with `deepseek/deepseek-flash`; these are small harness-validation
   tasks, not a benchmark.
+- Week 5 benchmark + baseline: `evals/week5_real_tasks.json` contains 20 small Python code tasks
+  (visible tests plus hidden pytest checks in `scoring_files`) and 20 seeded code-review tasks.
+  Committed real runs with `deepseek/deepseek-flash`: baseline **39/40** at $0.068347 and a stability
+  repeat **40/40** at $0.066976 (1 run each; the repeat is not an optimization candidate). The
+  single baseline failure was `csv-line-parser` and is classified in the report's failure taxonomy.
+- Minimal web console at `/console/`: connect with an admin or project API key, create/select
+  sessions, watch the live timeline, approve/reject pending batches, and (for admins) fetch paired
+  evaluation reports and compare per-task status changes. A real browser flow was exercised against
+  a local gateway with DeepSeek and verified through approval to `finished` plus the eval diff view.
 - Runtime adapter over the OpenHands SDK (local worker threads, ordered event/status delivery) plus a
   deterministic fake backend for tests (`AGENTGOV_RUNTIME_BACKEND=fake`).
 - Docker Compose (PostgreSQL + API) and GitHub Actions CI.
 - `scripts/check_sdk.py` to verify the OpenHands SDK is importable and exposes the tools we build on.
 
-Planned (tracked in [docs/roadmap.md](docs/roadmap.md)): real evaluation tasks and a baseline,
-observability, web console.
+Planned (tracked in [docs/roadmap.md](docs/roadmap.md)): context/retry optimization ablation,
+observability, hardening, release.
 
 ## Architecture (target)
 
 ```
-                 Web console (planned)            REST / SSE clients
+               Web console (minimal)            REST / SSE clients
                           │                              │
                           └──────────────┬───────────────┘
                                     FastAPI gateway
@@ -213,6 +222,27 @@ uses the local SDK runtime, not the Docker sandbox, so file scorers inspect the 
 dataset and scorer files are trusted code. See [docs/week4-summary.md](docs/week4-summary.md) for
 evidence and limits.
 
+The Week 5 task set is `evals/week5_real_tasks.json` (20 code tasks + 20 review tasks; details in
+[evals/README.md](evals/README.md)). Its committed baseline and stability repeat are
+[reports/week5-baseline.md](reports/week5-baseline.md) and
+[reports/week5-baseline-repeat.md](reports/week5-baseline-repeat.md); the former records 39/40
+with one `task_failed` in the failure taxonomy, while the repeat records 40/40. These results are
+for synthetic mini-tasks, not an external benchmark. See [docs/week5-summary.md](docs/week5-summary.md).
+
+### Web console (minimal)
+
+Start the gateway with the agent extra (for real sessions) and open <http://localhost:8000/console/>:
+
+```bash
+uv run --extra agent uvicorn agentgov.main:app --reload
+```
+
+Connect with the admin key (needed to list projects and use the eval diff tab) or a project API
+key. The console polls session events every 2.5 seconds, shows pending approvals with approve/reject
+buttons, and displays eval diffs between JSON reports in `reports/`. It is a minimal operator UI:
+it does not create projects or keys, edit policy rules, stream SSE, or persist eval runs in the
+database. Admin-only eval diff reads files from `AGENTGOV_REPORTS_ROOT` (default `./reports`).
+
 ## Development
 
 ```bash
@@ -230,6 +260,7 @@ uv run pre-commit install
 ```
 src/agentgov/        FastAPI app, settings, ORM models, API routes
 src/agentgov/evaluation/  Eval datasets, scorers, runner, reports, CLI
+web/                 Minimal browser console (HTML/CSS/JS)
 migrations/          Alembic migration environment and revisions
 tests/               Async API tests against an isolated SQLite database
 scripts/             SDK verification spike, tracked-file secret scanner

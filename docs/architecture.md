@@ -52,6 +52,8 @@ the plan for the remaining weeks and must not be described as finished.
 - REST resources under `/api/v1`; SSE for session events with replay.
 - Owns authentication (project API keys hashed at rest), RBAC, quotas, policy rules, approvals, and
   the audit log.
+- Serves the minimal browser console at `/console/`, `/api/v1/auth/me` identity, and admin-only
+  read APIs for evaluation reports in `reports/`.
 - Stores metadata and derived events; host workspace files live outside the gateway database, and
   sandbox mode keeps the session workspace inside its container.
 - Settings come from `AGENTGOV_*` environment variables (`agentgov/config.py`).
@@ -95,25 +97,38 @@ the plan for the remaining weeks and must not be described as finished.
 - Not yet implemented: per-container CPU/memory/time limits, network deny-by-default or per-project
   allowlists, and secret injection/isolation beyond the SDK agent configuration.
 
-### Evaluation runner — [dataset/scorers/runner/report/CLI implemented week 4]
+### Evaluation runner — [dataset/scorers/runner/report/CLI implemented weeks 4–5, with limits]
 
 - Implemented: versioned JSON datasets, unique IDs, setup files, relative-path validation, and
   deterministic scorers for file existence/content/JSON/regex, Python script output, command exit
   codes, and final-message content.
+- Implemented: hidden `scoring_files` written after the agent finishes, canonical visible-test
+  restoration, failure categories/taxonomy, and a 40-task Week 5 set (20 code tasks with pytest
+  checks and 20 seeded review tasks) with committed baseline/repeat reports.
 - Implemented: local-SDK task executor, fresh per-task workspaces, bounded concurrency, agent
   timeout/error classification, usage capture, Markdown + JSON reports (dataset hash, model, git
   commit/dirty state, Wilson 95% CI, per-task durations/tokens/cost), and the `agentgov-eval` CLI.
-- Planned: real task set and baseline, retries/repeated-run variance, test-based scoring for
-  repository tasks, rubric-based LLM judge with human spot checks, failure taxonomy,
-  baseline-vs-candidate diffs, DB/API persistence, CI regression gates, and evaluation in the
-  Docker sandbox.
+- Planned: retries/repeated-run variance, repository-scale tasks, rubric-based LLM judge with human
+  spot checks, DB persistence of eval runs, CI regression gates, and evaluation in the Docker
+  sandbox. Evaluation currently runs the agent on the host.
+
+### Web console — [minimal implementation week 5]
+
+- Static HTML/CSS/JS at `/console/`: connect with an admin or project API key, select a project and
+  session, view the event timeline (2.5s polling), send/stop messages, approve or reject pending
+  batches, and open an admin-only Eval diff tab.
+- Eval diff lists JSON reports from `reports/` through `/api/v1/eval-reports` and compares
+  per-task status changes between two selected reports; it warns when dataset hashes differ.
+- Not implemented: SSE timeline, project/key/policy management, eval-run database persistence,
+  rich filtering/pagination, or automated browser tests. The console was exercised in a real
+  browser flow against the local gateway.
 
 ### Observability (planned week 6)
 
 - Structured logs, OpenTelemetry spans for sessions/tool calls/LLM calls, Prometheus metrics.
 - Optional Langfuse export; the platform must remain fully functional without it.
 
-## Core data model (Week 3 state)
+## Core data model (Week 5 state)
 
 | Table | Purpose |
 |---|---|
@@ -124,6 +139,7 @@ the plan for the remaining weeks and must not be described as finished.
 | `policy_rules` | Declarative per-project rules **[implemented]** |
 | `approvals` | Pending/decided batch approval requests **[implemented]** |
 | `audit_logs` | Append-only record of key/policy/quota/approval/admin actions **[implemented]** |
+| Evaluation reports | Markdown + JSON files in `reports/`, served read-only to admin (no DB tables yet) |
 | `eval_datasets` / `eval_tasks` | Versioned tasks and scorers — planned |
 | `eval_runs` / `eval_results` | Run metadata, per-task results, metrics, comparison reports — planned |
 
