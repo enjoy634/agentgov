@@ -304,9 +304,12 @@ class SessionTracer:
         span = self._sessions.pop(session_id, None)
         if span is not None:
             span.set_attribute("agentgov.session.status", status)
-            span.set_attribute("agentgov.usage.prompt_tokens", prompt_tokens)
-            span.set_attribute("agentgov.usage.completion_tokens", completion_tokens)
-            span.set_attribute("agentgov.usage.cost_usd", cost_usd)
+            if prompt_tokens:
+                span.set_attribute("agentgov.usage.prompt_tokens", prompt_tokens)
+            if completion_tokens:
+                span.set_attribute("agentgov.usage.completion_tokens", completion_tokens)
+            if cost_usd:
+                span.set_attribute("agentgov.usage.cost_usd", cost_usd)
             if status in {"error", "stopped"}:
                 span.set_status(Status(StatusCode.ERROR, status))
             span.end()
