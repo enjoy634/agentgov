@@ -324,6 +324,7 @@ async def test_runner_retries_non_passing_tasks_and_accumulates_usage(tmp_path: 
     assert result.prompt_tokens == 20
     assert result.completion_tokens == 4
     assert result.cost_usd == pytest.approx(0.002)
+    assert (tmp_path / "run" / "attempts" / "2" / "workspaces" / "retry" / "out.txt").is_file()
 
     executor = _FlakyExecutor()
     results = await EvalRunner(executor, max_attempts=1).run(_dataset(task), tmp_path / "run-once")

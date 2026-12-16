@@ -75,7 +75,7 @@ class EvalRunner:
         result: TaskResult | None = None
         for attempt in range(1, self._max_attempts + 1):
             attempts = attempt
-            result = await self._run_task_once(task, run_root)
+            result = await self._run_task_once(task, run_root, attempt)
             prompt_tokens += result.prompt_tokens
             completion_tokens += result.completion_tokens
             cost_usd += result.cost_usd
@@ -94,9 +94,21 @@ class EvalRunner:
             }
         )
 
-    async def _run_task_once(self, task: EvalTask, run_root: Path) -> TaskResult:
-        workspace_dir = run_root / "workspaces" / task.id
-        state_dir = run_root / "state" / task.id
+    async def _run_task_once(
+        self,
+        task: EvalTask,
+        run_root: Path,
+        attempt: int = 1,
+    ) -> TaskResult:
+        if attempt == 1:
+            workspace_dir = run_root / "workspaces" / task.id
+            state_dir = run_root / "state" / task.id
+        else:
+            # A retry gets fresh directories instead of deleting and recreating the
+            # previous attempt's workspace. On Windows the SDK/terminal worker may still
+            # hold handles briefly, which otherwise makes retry setup fail with WinError 32.
+            workspace_dir = run_root / "attempts" / str(attempt) / "workspaces" / task.id
+            state_dir = run_root / "attempts" / str(attempt) / "state" / task.id
         started = time.perf_counter()
 
         def finish(result: TaskResult) -> TaskResult:
