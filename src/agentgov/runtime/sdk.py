@@ -451,7 +451,14 @@ class LocalSdkRuntime:
             raise RuntimeNotConfiguredError(
                 "LLM_MODEL and LLM_API_KEY must be configured for the SDK runtime."
             )
-        llm = LLM(
+        from agentgov.observability.tracing import get_active_tracer
+
+        llm_class: Any = LLM
+        if get_active_tracer() is not None:
+            from agentgov.observability.llm import build_traced_llm_class
+
+            llm_class = build_traced_llm_class(LLM)
+        llm = llm_class(
             model=llm_settings.model,
             api_key=llm_settings.api_key,
             base_url=llm_settings.base_url,

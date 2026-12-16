@@ -8,6 +8,12 @@ from contextlib import asynccontextmanager
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from agentgov.models import Session
+from agentgov.observability.metrics import (
+    record_runtime_event,
+    record_session_status,
+    record_usage_delta,
+)
+from agentgov.observability.tracing import SessionTracer
 from agentgov.repositories.approvals import create_approval
 from agentgov.repositories.sessions import append_event, list_events
 from agentgov.runtime.events import RuntimeEvent
@@ -56,15 +62,21 @@ class SessionEventRecorder:
         self,
         session_factory: async_sessionmaker[AsyncSession],
         hub: SessionEventHub,
+        tracing: SessionTracer | None = None,
     ) -> None:
         self._session_factory = session_factory
         self._hub = hub
+        self._tracing = tracing
 
     async def record_event(self, session_id: str, event: RuntimeEvent) -> None:
+        usage_delta: tuple[int, int, float] | None = None
         async with self._session_factory() as db:
             if event.kind == "usage":
                 session = await db.get(Session, session_id)
                 if session is not None:
+                    old_prompt = session.prompt_tokens
+                    old_completion = session.completion_tokens
+                    old_cost = session.cost_usd
                     prompt = event.payload.get("prompt_tokens")
                     completion = event.payload.get("completion_tokens")
                     cost = event.payload.get("cost_usd")
@@ -74,6 +86,11 @@ class SessionEventRecorder:
                         session.completion_tokens = max(session.completion_tokens, int(completion))
                     if isinstance(cost, (int, float)):
                         session.cost_usd = max(session.cost_usd, float(cost))
+                    usage_delta = (
+                        session.prompt_tokens - old_prompt,
+                        session.completion_tokens - old_completion,
+                        max(0.0, session.cost_usd - old_cost),
+                    )
             if event.kind == "approval_required":
                 session = await db.get(Session, session_id)
                 if session is not None:
@@ -109,10 +126,19 @@ class SessionEventRecorder:
             )
             await db.commit()
             public = SessionEventRead.model_validate(row)
+        record_runtime_event(event)
+        if usage_delta is not None:
+            record_usage_delta(*usage_delta)
+        if self._tracing is not None:
+            self._tracing.on_event(session_id, event)
         self._hub.publish(session_id, public)
 
     async def record_status(self, session_id: str, status: str) -> None:
         public: SessionEventRead | None = None
+        project_id: str | None = None
+        prompt_tokens = 0
+        completion_tokens = 0
+        cost_usd = 0.0
         async with self._session_factory() as db:
             session = await db.get(Session, session_id)
             if session is None:
@@ -129,7 +155,21 @@ class SessionEventRecorder:
                 payload={"status": status},
             )
             await db.commit()
+            project_id = session.project_id
+            prompt_tokens = session.prompt_tokens
+            completion_tokens = session.completion_tokens
+            cost_usd = session.cost_usd
             public = SessionEventRead.model_validate(row)
+        record_session_status(status)
+        if self._tracing is not None and project_id is not None:
+            self._tracing.on_status(
+                session_id,
+                status,
+                project_id=project_id,
+                prompt_tokens=prompt_tokens,
+                completion_tokens=completion_tokens,
+                cost_usd=cost_usd,
+            )
         self._hub.publish(session_id, public)
 
 

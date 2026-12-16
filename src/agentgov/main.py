@@ -1,9 +1,10 @@
 import logging
-from collections.abc import AsyncIterator, Sequence
+import time
+from collections.abc import AsyncIterator, Awaitable, Callable, Sequence
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import RedirectResponse
 from fastapi.staticfiles import StaticFiles
@@ -14,6 +15,13 @@ from agentgov.api.routes import health
 from agentgov.config import Settings, get_settings
 from agentgov.db import Base, create_database
 from agentgov.models import PolicyRule
+from agentgov.observability.logging import configure_logging
+from agentgov.observability.metrics import observe_http_request, render_metrics
+from agentgov.observability.tracing import (
+    SessionTracer,
+    clear_active_tracing,
+    configure_tracing,
+)
 from agentgov.repositories.policy_rules import list_policy_rules
 from agentgov.runtime import FakeRuntime, LocalSdkRuntime
 from agentgov.runtime.base import Runtime
@@ -36,9 +44,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             async with engine.begin() as connection:
                 await connection.run_sync(Base.metadata.create_all)
         hub = SessionEventHub()
-        recorder = SessionEventRecorder(session_factory, hub)
+        tracing = configure_tracing(resolved)
+        session_tracer = SessionTracer(tracing) if tracing is not None else None
+        recorder = SessionEventRecorder(session_factory, hub, session_tracer)
         app.state.hub = hub
         app.state.recorder = recorder
+        app.state.tracing = tracing
         runtime: Runtime
         if resolved.runtime_backend == "fake":
             runtime = FakeRuntime(recorder.record_event, recorder.record_status)
@@ -64,6 +75,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             yield
         finally:
             await runtime.aclose()
+            if session_tracer is not None:
+                session_tracer.close_all()
+            if tracing is not None:
+                tracing.shutdown()
+                clear_active_tracing()
             await engine.dispose()
 
     app = FastAPI(
@@ -73,6 +89,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         lifespan=lifespan,
     )
     app.state.settings = resolved
+    configure_logging(resolved.log_level, resolved.log_format)
     if resolved.cors_origins:
         app.add_middleware(
             CORSMiddleware,
@@ -82,8 +99,33 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             allow_headers=["*"],
         )
 
+    @app.middleware("http")
+    async def metrics_middleware(
+        request: Request,
+        call_next: Callable[[Request], Awaitable[Response]],
+    ) -> Response:
+        started = time.perf_counter()
+        status_code = 500
+        try:
+            response = await call_next(request)
+            status_code = response.status_code
+            return response
+        finally:
+            route = request.scope.get("route")
+            route_path = str(getattr(route, "path", None) or "unmatched")
+            observe_http_request(
+                request.method,
+                route_path,
+                str(status_code),
+                time.perf_counter() - started,
+            )
+
     app.include_router(health.router)
     app.include_router(api_router)
+
+    @app.get("/metrics", include_in_schema=False)
+    async def prometheus_metrics() -> Response:
+        return Response(content=render_metrics(), media_type="text/plain; version=0.0.4")
 
     web_dir = Path(__file__).resolve().parents[2] / "web"
     if web_dir.is_dir():

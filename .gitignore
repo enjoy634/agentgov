@@ -42,6 +42,9 @@ Thumbs.db
 # Evaluation run workspaces/state
 .eval-runs/
 
+# Local runtime data (traces by default; workspaces/session state are configurable)
+data/
+
 # Secrets / keys (never commit)
 *.pem
 *.key

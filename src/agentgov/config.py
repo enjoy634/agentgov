@@ -20,6 +20,10 @@ class Settings(BaseSettings):
     database_url: str = "sqlite+aiosqlite:///./agentgov.db"
     auto_create_tables: bool = True
     log_level: str = "INFO"
+    log_format: Literal["text", "json"] = "text"
+    # OpenTelemetry tracing: JSONL sink by default, OTLP/Langfuse when configured.
+    tracing_enabled: bool = False
+    trace_file: str = "./data/traces.jsonl"
     cors_origins: list[str] = Field(default_factory=list)
     runtime_backend: Literal["sdk", "fake"] = "sdk"
     # Sandboxed sessions run the SDK agent server in a Docker container. Docker
