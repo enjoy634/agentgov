@@ -57,3 +57,22 @@ The JSON report path defaults to the Markdown path with a `.json` suffix. Run ar
 (workspaces and SDK state) go under the run directory and `.eval-runs/` is git-ignored. Reports
 record the dataset SHA-256, model, gateway commit, pass rate, a Wilson 95% interval, token/cost
 totals, and per-task results.
+
+Dataset SHA-256 is computed from UTF-8 bytes after stripping a UTF-8 BOM and normalizing CRLF/CR
+line endings to LF, so Git checkout line-ending settings do not change dataset identity.
+
+## Ablation flags
+
+- `--max-attempts N` retries non-passing tasks up to N total attempts in fresh workspaces. The
+  report records per-task `attempts` and sums duration, tokens, and cost across attempts.
+- `--compaction-max-events N` enables the SDK LLM-summarizing condenser at an event threshold
+  (minimum 8); summary-call usage is included through the SDK's `condenser` usage id. The report
+  records `Compaction max events`.
+- `--policy-file PATH` loads a JSON list (or `{"rules": [...]}`) of policy rules for non-interactive
+  governance runs. Allow and deny rules are supported; `require_approval` is rejected because an
+  evaluation run has no operator to decide it. The report records `Governance policy: enabled`.
+  `evals/policies/allow_all.json` is a minimal allow-all policy for measuring overhead.
+
+Each option is recorded in report metadata alongside the dataset hash, model, and commit so paired
+reports are self-describing. They are independent: a run can combine them, but ablations should vary
+one option at a time.

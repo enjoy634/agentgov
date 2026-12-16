@@ -88,3 +88,12 @@ in [roadmap.md](roadmap.md). All timestamps and numbers below came from real run
   an automated browser test. API keys are held in browser `sessionStorage`.
 - Evaluation reports are files, not database rows, and there is no eval-run API persistence yet.
 - The Docker Compose verification remains a follow-up item from Week 1.
+
+## Errata (added with Week 6)
+
+The dataset SHA-256 recorded in the committed Week 5 reports originally hashed the working-tree
+bytes, which happened to use CRLF line endings (`d356e5d9…`). Dataset hashing now strips a UTF-8
+BOM and normalizes CRLF/CR to LF before hashing. The Week 5 reports' `dataset_sha256` fields were
+recomputed to the canonical value (`71bce2aa…`) so they compare like-for-like with Week 6 reports;
+no run data, pass rates, costs, tokens, or timestamps were changed. The JSON dataset content was
+identical, only its line endings differed.

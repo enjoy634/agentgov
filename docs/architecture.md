@@ -54,6 +54,9 @@ the plan for the remaining weeks and must not be described as finished.
   the audit log.
 - Serves the minimal browser console at `/console/`, `/api/v1/auth/me` identity, and admin-only
   read APIs for evaluation reports in `reports/`.
+- Exposes unauthenticated Prometheus metrics at `/metrics` (HTTP, session lifecycle/events,
+  approvals, tool calls, policy denials, LLM tokens/cost) and optionally emits OpenTelemetry spans
+  and JSON structured logs.
 - Stores metadata and derived events; host workspace files live outside the gateway database, and
   sandbox mode keeps the session workspace inside its container.
 - Settings come from `AGENTGOV_*` environment variables (`agentgov/config.py`).
@@ -105,10 +108,13 @@ the plan for the remaining weeks and must not be described as finished.
 - Implemented: hidden `scoring_files` written after the agent finishes, canonical visible-test
   restoration, failure categories/taxonomy, and a 40-task Week 5 set (20 code tasks with pytest
   checks and 20 seeded review tasks) with committed baseline/repeat reports.
+- Implemented: evaluation ablations for task retries (`--max-attempts`, cumulative usage across
+  attempts), SDK LLM-summarizing compaction (`--compaction-max-events`), and non-interactive
+  governance policies (`--policy-file`, allow/deny; `require_approval` is rejected).
 - Implemented: local-SDK task executor, fresh per-task workspaces, bounded concurrency, agent
   timeout/error classification, usage capture, Markdown + JSON reports (dataset hash, model, git
   commit/dirty state, Wilson 95% CI, per-task durations/tokens/cost), and the `agentgov-eval` CLI.
-- Planned: retries/repeated-run variance, repository-scale tasks, rubric-based LLM judge with human
+- Planned: multi-run variance analysis, repository-scale tasks, rubric-based LLM judge with human
   spot checks, DB persistence of eval runs, CI regression gates, and evaluation in the Docker
   sandbox. Evaluation currently runs the agent on the host.
 
@@ -123,10 +129,26 @@ the plan for the remaining weeks and must not be described as finished.
   rich filtering/pagination, or automated browser tests. The console was exercised in a real
   browser flow against the local gateway.
 
-### Observability (planned week 6)
+### Observability — [implemented week 6, with limits]
 
-- Structured logs, OpenTelemetry spans for sessions/tool calls/LLM calls, Prometheus metrics.
-- Optional Langfuse export; the platform must remain fully functional without it.
+- Prometheus uses a small metric set: HTTP requests/latency by route template, session status
+  changes, event kinds, tool calls, approval requests/decisions, policy denials, and LLM prompt/
+  completion tokens and cost deltas. `/metrics` is unauthenticated and process-local (not a
+  multiprocess Prometheus setup). Labels contain route templates/tool names, not prompts or secrets.
+- OTel spans are created from normalized events and statuses: `agentgov.session.run`,
+  `agentgov.tool.call` (ActionEvent→ObservationEvent/UserRejectObservation),
+  `agentgov.approval.wait` (request→decision), and `agentgov.policy.denial`. The SDK LLM class is
+  wrapped (`agentgov.llm.call`) when tracing is enabled, so real LLM calls have duration spans.
+- When `AGENTGOV_TRACING_ENABLED=true` and no OTLP endpoint is configured, spans are appended as
+  JSONL to `AGENTGOV_TRACE_FILE` (default `./data/traces.jsonl`). Standard
+  `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT`/`OTEL_EXPORTER_OTLP_ENDPOINT` settings export via OTLP/HTTP;
+  if Langfuse public/secret keys and host are set instead, the OTLP exporter targets Langfuse's
+  `/api/public/otel/v1/traces` endpoint with Basic auth. Langfuse was configured/tested at the
+  configuration level only (no live Langfuse project was available).
+- Structured logs use `AGENTGOV_LOG_FORMAT=json` (JSON formatter with extra fields and exceptions);
+  text mode is the default.
+- Limits: there is no trace UI or prompt-content capture in the gateway spans; LLM spans are separate
+  roots rather than children of a session span; metrics are in-memory per process.
 
 ## Core data model (Week 5 state)
 

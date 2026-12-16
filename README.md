@@ -13,9 +13,9 @@ and adds the layer teams need before letting agents touch real repositories: pro
 deterministic policy-based tool control, human approval, quotas, audit logs, and reproducible
 evaluation.
 
-> **Status:** Week 5 complete: a 40-task code/review set, a real baseline, and a minimal web console
-> (session timeline, approvals, eval diff) are added on top of the evaluation harness, governance,
-> and Docker sandbox work. Week 6 (context/retry optimization and observability) is next; see
+> **Status:** Week 6 complete: evaluation retry/compaction/governance ablations, OpenTelemetry
+> tracing, Prometheus metrics, structured logs, and measured reports are added on top of the Week 5
+> 40-task set, baseline, and console. Week 7 (hardening and security) is next; see
 > [docs/roadmap.md](docs/roadmap.md). Nothing in this README claims behavior that is not implemented.
 
 ## Why AgentGov
@@ -72,13 +72,23 @@ evaluation.
   sessions, watch the live timeline, approve/reject pending batches, and (for admins) fetch paired
   evaluation reports and compare per-task status changes. A real browser flow was exercised against
   a local gateway with DeepSeek and verified through approval to `finished` plus the eval diff view.
+- Observability: unauthenticated Prometheus metrics at `/metrics` (HTTP, session/event counts, tool
+  calls, approvals, policy denials, token/cost deltas), optional OpenTelemetry spans for session
+  runs, tool calls, approval waits, policy denials, and real LLM calls, plus optional JSON logs.
+  Traces default to a local JSONL file when enabled, or export via OTLP/HTTP to a configured
+  endpoint (including optional Langfuse OTLP ingestion).
+- Week 6 measured ablations on the same 40-task set: a fresh baseline, a two-attempt retry run, an
+  `max_events=10` compaction run, and an allow-all governance run, with reports and a trace sample.
+  The single-run results are noisy and mostly negative: retry recovered no failed task, aggressive
+  compaction raised cost and caused two timeouts, and end-to-end governance overhead was below run
+  noise. The deterministic policy-engine microbenchmark measured ~8 µs per decision.
 - Runtime adapter over the OpenHands SDK (local worker threads, ordered event/status delivery) plus a
   deterministic fake backend for tests (`AGENTGOV_RUNTIME_BACKEND=fake`).
 - Docker Compose (PostgreSQL + API) and GitHub Actions CI.
 - `scripts/check_sdk.py` to verify the OpenHands SDK is importable and exposes the tools we build on.
 
-Planned (tracked in [docs/roadmap.md](docs/roadmap.md)): context/retry optimization ablation,
-observability, hardening, release.
+Planned (tracked in [docs/roadmap.md](docs/roadmap.md)): hardening and security, final evaluation
+and release.
 
 ## Architecture (target)
 
@@ -229,6 +239,24 @@ The Week 5 task set is `evals/week5_real_tasks.json` (20 code tasks + 20 review 
 with one `task_failed` in the failure taxonomy, while the repeat records 40/40. These results are
 for synthetic mini-tasks, not an external benchmark. See [docs/week5-summary.md](docs/week5-summary.md).
 
+Evaluation ablations are flags on the same runner: `--max-attempts N` retries non-passing tasks and
+accumulates attempts/tokens/cost, `--compaction-max-events N` enables the SDK LLM-summarizing
+condenser, and `--policy-file PATH` applies allow/deny governance rules (`require_approval` is not
+supported in a non-interactive eval). Each run records those options in its metadata and JSON
+report. `evals/policies/allow_all.json` is the minimal allow-all policy used for overhead runs.
+
+Week 6 measured the same 40-task set under these options; see
+[docs/week6-summary.md](docs/week6-summary.md), the [fresh baseline](reports/week6-baseline.md),
+[retry](reports/week6-retry.md), [compaction](reports/week6-compaction.md), and
+[governance](reports/week6-governance.md) reports. The [policy microbenchmark](reports/week6-policy-benchmark.json)
+and [sample trace](reports/week6-trace-example.jsonl) are also committed. Results are one run per
+configuration; differences between control runs show large run-to-run variance, so do not read
+single-run deltas as causal gains.
+
+Dataset SHA-256 is computed after stripping a UTF-8 BOM and normalizing CRLF/CR to LF, so checkout
+line-ending settings do not change dataset identity. The Week 5 reports' SHA fields were rehashed
+under this rule with no metric changes; see the errata in [docs/week5-summary.md](docs/week5-summary.md).
+
 ### Web console (minimal)
 
 Start the gateway with the agent extra (for real sessions) and open <http://localhost:8000/console/>:
@@ -242,6 +270,27 @@ key. The console polls session events every 2.5 seconds, shows pending approvals
 buttons, and displays eval diffs between JSON reports in `reports/`. It is a minimal operator UI:
 it does not create projects or keys, edit policy rules, stream SSE, or persist eval runs in the
 database. Admin-only eval diff reads files from `AGENTGOV_REPORTS_ROOT` (default `./reports`).
+
+### Observability
+
+Enable tracing and scrape Prometheus metrics from the same gateway:
+
+```bash
+export AGENTGOV_TRACING_ENABLED=true
+uv run --extra agent uvicorn agentgov.main:app
+curl http://localhost:8000/metrics
+```
+
+With no OTLP endpoint configured, spans are appended as JSONL to `AGENTGOV_TRACE_FILE` (default
+`./data/traces.jsonl`). Set `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` or
+`OTEL_EXPORTER_OTLP_ENDPOINT` to export to any OTLP/HTTP collector. Optional Langfuse export uses
+`LANGFUSE_HOST`, `LANGFUSE_PUBLIC_KEY`, and `LANGFUSE_SECRET_KEY`; it targets Langfuse's
+`/api/public/otel/v1/traces` endpoint with Basic auth. Langfuse is optional and the platform works
+without it; the Langfuse configuration path was tested at the config level, not against a live
+Langfuse project. Set `AGENTGOV_LOG_FORMAT=json` for structured logs. Span labels do not include
+prompts or secrets; see [docs/architecture.md](docs/architecture.md) for limits.
+A real approval-gated trace sample is committed as
+[reports/week6-trace-example.jsonl](reports/week6-trace-example.jsonl).
 
 ## Development
 

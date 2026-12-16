@@ -1,10 +1,11 @@
 # Threat model (draft)
 
-Status: draft revised after Week 5. This is a working document, not a security certification.
+Status: draft revised after Week 6. This is a working document, not a security certification.
 Weeks 3–5 implemented policy enforcement, approvals, RBAC, quotas, audit logs, an optional Docker
 sandbox, an evaluation harness with committed baselines, and a minimal admin/project-key console;
 see [Week 3 summary](../week3-summary.md) and [Week 5 summary](../week5-summary.md) for evidence and
-limits.
+limits. Week 6 adds opt-in OpenTelemetry tracing and Prometheus metrics; the telemetry row below
+reflects their current defaults and limits.
 
 ## Assets
 
@@ -34,7 +35,7 @@ limits.
 | Resource exhaustion | Long-running or runaway sessions burn budget | **Implemented in part:** project quotas for total sessions, concurrent active sessions, tokens, and cost; token/cost quota checks happen before each run. In-run hard caps and timeouts are not implemented yet. |
 | Evaluation cheating | Agent edits tests or scoring code | **Implemented in part:** hidden tests and canonical visible tests are written from `scoring_files` after the agent finishes, and pytest runs with `--noconftest`. Evaluation still runs the agent on the host with no sandbox isolation, so this is mitigation rather than a guarantee; synthetic mini-tasks and manual review remain part of the control. |
 | Supply chain | Compromised MCP server or dependency | Pinned versions and lockfile, dependency review, least-privilege tool config |
-| Data exposure via telemetry | Prompts or code sent to third-party observability | Payload capture off by default; opt-in scrubbed export; self-hostable telemetry |
+| Data exposure via telemetry | Prompts or code sent to third-party observability | **Implemented in part:** tracing is off by default, uses a local JSONL sink unless an OTLP/Langfuse endpoint is explicitly configured, and AgentGov's span attributes omit prompts and tool output. `/metrics` is unauthenticated (bind/restrict network access) and contains no prompts or secrets. Prompt/redaction handling for external trace backends and for the SDK's own optional tracing is not implemented. |
 
 ## Authentication and authorization (Week 3 state)
 

@@ -12,9 +12,9 @@ AgentGov 构建在 [OpenHands Software Agent SDK](https://github.com/OpenHands/s
 补齐团队让 Agent 接触真实仓库前所需要的平台能力：项目隔离、基于确定性策略的工具控制、人工审批、
 配额、审计日志，以及可复现的评测对比。
 
-> **当前状态：第 5 周完成**：在第 4 周评测 harness、第 3 周治理与 Docker 沙箱之上，新增 40 个
-> 代码/评审任务、真实基线与最小 Web 控制台（时间线、审批、eval diff）；第 6 周开始上下文/重试优化
-> 与可观测性，详见 [docs/roadmap.md](docs/roadmap.md)。本文档不声称任何尚未实现的能力。
+> **当前状态：第 6 周完成**：在 Week 5 的 40 任务、基线与控制台之上，新增评测重试/压缩/治理消融、
+> OpenTelemetry 追踪、Prometheus 指标、结构化日志与可测量报告；第 7 周开始加固与安全，详见
+> [docs/roadmap.md](docs/roadmap.md)。本文档不声称任何尚未实现的能力。
 
 ## 为什么做这个项目
 
@@ -58,12 +58,19 @@ AgentGov 构建在 [OpenHands Software Agent SDK](https://github.com/OpenHands/s
 - 最小 Web 控制台（`/console/`）：用管理员或项目 API Key 连接，创建/选择会话、查看实时时间线、
   批准/拒绝待审批批次，管理员还可读取配对评测报告并比较逐任务状态变化。已用真实浏览器针对本地网关
   和 DeepSeek 走通“发送 → 审批 → finished → eval diff”流程。
+- 可观测性：`/metrics` 暴露 Prometheus 指标（HTTP、会话/事件计数、工具调用、审批、策略拒绝、
+  token/成本增量）；可选 OpenTelemetry span 覆盖会话运行、工具调用、审批等待、策略拒绝和真实 LLM
+  调用，并支持可选 JSON 结构化日志。启用追踪时默认写本地 JSONL，也可通过 OTLP/HTTP 导出（包括
+  可选 Langfuse OTLP 接入）。
+- Week 6 在同一 40 任务集上测量了消融：新基线、2 次尝试重试、`max_events=10` 压缩、allow-all 治理；
+  报告与 trace 样本已提交。单次运行波动较大且结论多为负面：重试未挽回失败任务，激进压缩提高成本
+  并导致 2 个超时，端到端治理开销低于噪声；策略引擎微基准约 8 µs/决策。
 - OpenHands SDK runtime 适配层（本地工作线程、事件/状态有序投递）与确定性 fake 后端
   （测试用 `AGENTGOV_RUNTIME_BACKEND=fake`）。
 - Docker Compose（PostgreSQL + API）与 GitHub Actions CI。
 - `scripts/check_sdk.py`：验证 OpenHands SDK 可导入且提供所需工具。
 
-计划中（见 [docs/roadmap.md](docs/roadmap.md)）：上下文/重试优化消融、可观测性、加固与发布。
+计划中（见 [docs/roadmap.md](docs/roadmap.md)）：加固与安全、最终评测与发布。
 
 ## 快速开始
 
@@ -145,6 +152,21 @@ Week 5 任务集为 `evals/week5_real_tasks.json`（20 代码 + 20 评审，格�
 中 1 个 `task_failed`），repeat 40/40；均为合成 mini 任务，不是外部基准。详见
 [docs/week5-summary.md](docs/week5-summary.md)。
 
+同一 runner 支持消融参数：`--max-attempts N` 重试未通过任务并累计 attempts/token/成本，
+`--compaction-max-events N` 启用 SDK LLM 摘要压缩，`--policy-file PATH` 应用 allow/deny 治理策略
+（非交互评测不支持 `require_approval`）。每次运行的元数据与 JSON 报告都会记录这些选项；
+`evals/policies/allow_all.json` 是用于开销测量的最小 allow-all 策略。
+
+Week 6 在同一评测集上的实测见 [docs/week6-summary.md](docs/week6-summary.md)，以及
+[新基线](reports/week6-baseline.md)、[重试](reports/week6-retry.md)、
+[压缩](reports/week6-compaction.md)、[治理](reports/week6-governance.md) 报告；
+还提交了 [策略微基准](reports/week6-policy-benchmark.json) 与
+[trace 样本](reports/week6-trace-example.jsonl)。每个配置只跑 1 次，对照运行之间的差异说明
+单次通过率/成本变化不能当作因果改进。
+
+数据集 SHA-256 现按去除 UTF-8 BOM 并统一换行的内容计算，checkout 的行尾设置不会改变数据集标识。
+Week 5 报告只重算了 SHA 字段，未改动任何指标；见 [docs/week5-summary.md](docs/week5-summary.md)。
+
 ### Web 控制台（最小版）
 
 启动网关（真实会话需 agent 依赖组）并打开 <http://localhost:8000/console/>：
@@ -157,6 +179,24 @@ uv run --extra agent uvicorn agentgov.main:app --reload
 待审批批次与批准/拒绝按钮，并比较 `reports/` 中的 JSON 评测报告。它是最小操作界面：不支持创建项目/
 Key、编辑策略规则、SSE 流或数据库持久化评测运行；eval diff 仅管理员可用，读取
 `AGENTGOV_REPORTS_ROOT`（默认 `./reports`）。
+
+### 可观测性
+
+在同一网关上启用追踪并抓取 Prometheus 指标：
+
+```bash
+export AGENTGOV_TRACING_ENABLED=true
+uv run --extra agent uvicorn agentgov.main:app
+curl http://localhost:8000/metrics
+```
+
+未配置 OTLP endpoint 时，span 以 JSONL 追加到 `AGENTGOV_TRACE_FILE`（默认 `./data/traces.jsonl`）。
+设置 `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` 或 `OTEL_EXPORTER_OTLP_ENDPOINT` 可导出到任意 OTLP/HTTP
+collector。可选 Langfuse 导出使用 `LANGFUSE_HOST`、`LANGFUSE_PUBLIC_KEY`、`LANGFUSE_SECRET_KEY`，
+通过 Basic Auth 写入 Langfuse 的 `/api/public/otel/v1/traces`。Langfuse 为可选项，缺失时平台仍正常
+工作；当前只在配置层测试了 Langfuse 路径，未连接真实 Langfuse 项目。`AGENTGOV_LOG_FORMAT=json`
+启用结构化日志。span 标签不包含 prompt 或密钥；限制见 [docs/architecture.md](docs/architecture.md)。
+真实审批链路的 trace 样本已提交为 [reports/week6-trace-example.jsonl](reports/week6-trace-example.jsonl)。
 
 启动前先设置管理员 Key（用于项目管理和项目 Key 引导；生成方式：
 `python -c "import secrets; print(secrets.token_urlsafe(32))"`，并保存在 `.env` 中）：

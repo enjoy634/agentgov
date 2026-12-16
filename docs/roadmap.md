@@ -258,6 +258,62 @@ Week 5 acceptance: baseline report, failure taxonomy, one full web flow demoed.
   admin-only eval diff, no DB eval persistence).
 - [x] Quality gates green locally; CI on the console commit is green.
 
+## Week 6 (Ablations and observability) — daily checklist
+
+**Status: complete (accelerated, 2026-12-16).** See [week6-summary.md](week6-summary.md).
+
+Week 6 acceptance: same eval set shows measured token/cost effect; traces visible.
+
+### Day 1 — Evaluation ablations
+
+- [x] Add `--max-attempts`, `--compaction-max-events`, and `--policy-file` to the evaluation CLI;
+  record them in report metadata and per-task attempts. Retry attempts use fresh
+  `attempts/<n>/` workspaces after the first attempt.
+- [x] Fix Windows retry setup (`WinError 32` from deleting a workspace still held by a terminal
+  worker) by isolating attempt workspaces (`b343b80`).
+- [x] Unit tests for retry usage accumulation, policy loading, and rejection of
+  `require_approval` in non-interactive evaluation.
+
+### Day 2 — Observability
+
+- [x] Add Prometheus `/metrics` (HTTP middleware, session/event status counters, tool calls,
+  approval requests/decisions, policy denials, token/cost deltas).
+- [x] Add OTel `SessionTracer` spans for session runs, tool calls, approval waits, and policy
+  denials; wrap the SDK LLM to create `agentgov.llm.call` spans when tracing is enabled.
+- [x] Add JSONL file exporter by default with opt-in OTLP/HTTP export; optional Langfuse OTLP
+  settings (Basic auth) configured from environment. Langfuse live export is not verified.
+- [x] Add `AGENTGOV_LOG_FORMAT=json` structured logs and tests for metrics, tracing, Langfuse
+  config resolution, and the JSON formatter.
+
+### Day 3 — Data integrity and controlled overhead
+
+- [x] Canonicalize dataset SHA-256 across UTF-8 BOM and CRLF/LF line endings; add a test. Rehash
+  the Week 5 reports' dataset SHA-256 (no metrics changed) and record the errata.
+- [x] Add the deterministic policy-engine microbenchmark (`scripts/benchmark_policy.py`):
+  5 rules, 50,000 decisions, mean 8.009 µs, p50 7.8 µs, p95 9.8 µs.
+- [x] Verify a real approval-gated session emits session, tool, approval, and LLM spans; save the
+  sample trace.
+
+### Day 4 — Real evaluation runs (same 40-task set, one run each)
+
+- [x] Fresh baseline: **38/40**, $0.087610, 167.87s (clean `04c3a88`).
+- [x] Retry (`max_attempts=2`): **39/40**, $0.069631, 251.88s; only `csv-line-parser` was retried
+  and still failed. No retry recovery; the pass-count change came from run variance (clean `b343b80`).
+- [x] Compaction (`max_events=10`): **38/40**, $0.123432, 291.31s; 71 condensation events across
+  29 tasks and two timeouts. Aggressive compaction is a measured negative result (clean `04c3a88`).
+- [x] Governance allow-all policy: **39/40**, $0.069686, 136.81s; end-to-end overhead is below
+  run-to-run noise, while the policy-engine microbenchmark measures rule evaluation directly
+  (clean `04c3a88`).
+
+### Day 5 — Reports, docs, and close
+
+- [x] Commit Week 6 reports, trace sample, policy microbenchmark, [week6-summary.md](week6-summary.md),
+  README/architecture/roadmap/threat-model updates, and the Week 5 errata.
+- [x] 65 tests pass locally; CI green on code commits `de816ac`, `04c3a88`, `b343b80`.
+- [x] Limitations documented: single run per config, one model, run variance, aggressive
+  compaction threshold, retry gating, timeout usage under-reporting, and process-local/unprotected
+  observability endpoints.
+
 ## Notes on metrics
 
 - Report pass rate with confidence intervals (Wilson) when task counts are small, and state the number
