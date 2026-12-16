@@ -28,6 +28,7 @@ class Settings(BaseSettings):
     sandbox_image: str = "ghcr.io/openhands/agent-server:1.69.0-python"
     workspace_root: str = "./data/workspaces"
     state_root: str = "./data/sessions"
+    reports_root: str = "./reports"
     # Required for project management and API-key bootstrap; never committed.
     admin_api_key: SecretStr | None = None
 

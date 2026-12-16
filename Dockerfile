@@ -11,6 +11,9 @@ COPY pyproject.toml uv.lock README.md LICENSE ./
 RUN uv sync --no-dev --frozen --extra agent --no-install-project
 
 COPY src ./src
+COPY web ./web
+COPY evals ./evals
+COPY reports ./reports
 COPY alembic.ini ./
 COPY migrations ./migrations
 RUN uv sync --no-dev --frozen --extra agent

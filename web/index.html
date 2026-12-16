@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>AgentGov Console</title>
+    <link rel="stylesheet" href="./styles.css">
+    <script src="./app.js" defer></script>
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="brand">AgentGov <span>Console</span></div>
+      <form id="connect-form" class="connect-form">
+        <label for="api-key">API key</label>
+        <input id="api-key" type="password" autocomplete="off" placeholder="Admin or project API key">
+        <button type="submit">Connect</button>
+      </form>
+      <div id="connection" class="connection">Not connected</div>
+    </header>
+
+    <main>
+      <div id="error" class="error" role="alert" hidden></div>
+
+      <nav class="tabs" aria-label="Console sections">
+        <button id="tab-sessions" class="tab active" type="button">Sessions</button>
+        <button id="tab-evals" class="tab" type="button" hidden>Eval diff</button>
+      </nav>
+
+      <section id="sessions-view" class="view">
+        <div class="sessions-layout">
+          <aside class="panel sidebar">
+            <label for="project-select">Project</label>
+            <select id="project-select" disabled></select>
+            <div id="project-id" class="muted small"></div>
+
+            <form id="new-session-form" class="new-session-form">
+              <label for="new-session-title">New session</label>
+              <div class="inline">
+                <input id="new-session-title" type="text" maxlength="200" placeholder="Session title">
+                <button type="submit">Create</button>
+              </div>
+            </form>
+
+            <h2>Sessions</h2>
+            <ul id="session-list" class="list"></ul>
+          </aside>
+
+          <section class="panel timeline-panel">
+            <div class="panel-head">
+              <div>
+                <h2 id="session-title">No session selected</h2>
+                <div id="session-meta" class="muted small"></div>
+              </div>
+              <button id="stop-button" type="button" disabled>Stop</button>
+            </div>
+            <div id="timeline" class="timeline" aria-live="polite"></div>
+            <form id="message-form" class="composer">
+              <label for="message-text" class="sr-only">Message</label>
+              <textarea id="message-text" rows="2" placeholder="Message the agent..."></textarea>
+              <button id="send-button" type="submit" disabled>Send</button>
+            </form>
+          </section>
+
+          <aside class="panel approvals-panel">
+            <h2>Pending approvals</h2>
+            <div id="approvals" class="approvals">
+              <p class="muted small">Connect and select a project to see pending approvals.</p>
+            </div>
+          </aside>
+        </div>
+      </section>
+
+      <section id="evals-view" class="view" hidden>
+        <div class="panel evals-panel">
+          <h2>Evaluation diff</h2>
+          <p id="evals-hint" class="muted small">Loading evaluation reports...</p>
+          <div class="eval-controls">
+            <label for="eval-left">Left (baseline)</label>
+            <select id="eval-left"></select>
+            <label for="eval-right">Right (candidate)</label>
+            <select id="eval-right"></select>
+            <button id="eval-compare" type="button">Compare</button>
+          </div>
+          <div id="eval-result" class="eval-result"></div>
+        </div>
+      </section>
+    </main>
+  </body>
+</html>

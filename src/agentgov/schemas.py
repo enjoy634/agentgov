@@ -188,3 +188,24 @@ class AuditLogRead(BaseModel):
     resource_id: str | None
     details: dict[str, Any]
     created_at: datetime
+
+
+class PrincipalRead(BaseModel):
+    is_admin: bool
+    project_id: str | None
+    role: str | None
+    api_key_id: str | None
+
+
+class EvalReportListItem(BaseModel):
+    filename: str
+    dataset_name: str
+    dataset_version: str
+    run_id: str
+    model: str | None
+    backend: str
+    started_at: datetime
+    passed: int
+    total_tasks: int
+    pass_rate: float
+    cost_usd: float

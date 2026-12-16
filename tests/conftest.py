@@ -19,6 +19,7 @@ async def app(tmp_path: Path) -> AsyncIterator[FastAPI]:
         runtime_backend="fake",
         workspace_root=str(tmp_path / "workspaces"),
         state_root=str(tmp_path / "state"),
+        reports_root=str(tmp_path / "reports"),
         admin_api_key="test-admin-key",
     )
     application = create_app(settings)

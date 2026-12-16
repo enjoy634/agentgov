@@ -85,6 +85,29 @@ async def get_project_principal(
     return Principal(project_id=key_project_id, role=role, api_key_id=key_id)
 
 
+async def get_principal(
+    request: Request,
+    authorization: Annotated[str | None, Header()] = None,
+    x_api_key: Annotated[str | None, Header(alias="X-API-Key")] = None,
+) -> Principal:
+    """Authenticate either the admin key or a project API key."""
+    token = _extract_token(authorization, x_api_key)
+    if not token:
+        raise _unauthorized()
+    admin_secret = _admin_secret(request)
+    if admin_secret is not None and hmac.compare_digest(token, admin_secret):
+        return Principal(project_id=None, role=Role.OWNER, is_admin=True)
+    found = await _lookup_key(request, token)
+    if found is None:
+        raise _unauthorized()
+    key_project_id, role_value, key_id = found
+    try:
+        role = Role(role_value)
+    except ValueError as exc:
+        raise _unauthorized("API key has an invalid role.") from exc
+    return Principal(project_id=key_project_id, role=role, api_key_id=key_id)
+
+
 async def require_admin(
     request: Request,
     authorization: Annotated[str | None, Header()] = None,

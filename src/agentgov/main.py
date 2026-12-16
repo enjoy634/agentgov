@@ -1,9 +1,12 @@
 import logging
 from collections.abc import AsyncIterator, Sequence
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import RedirectResponse
+from fastapi.staticfiles import StaticFiles
 
 from agentgov import __version__, models  # noqa: F401  (import registers ORM models)
 from agentgov.api.router import api_router
@@ -81,8 +84,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(health.router)
     app.include_router(api_router)
 
-    @app.get("/", include_in_schema=False)
-    async def root() -> dict[str, str]:
+    web_dir = Path(__file__).resolve().parents[2] / "web"
+    if web_dir.is_dir():
+        app.mount("/console", StaticFiles(directory=web_dir, html=True), name="console")
+
+    @app.get("/", include_in_schema=False, response_model=None)
+    async def root() -> dict[str, str] | RedirectResponse:
+        if web_dir.is_dir():
+            return RedirectResponse(url="/console/")
         return {"name": resolved.app_name, "version": __version__, "docs": "/docs"}
 
     return app
