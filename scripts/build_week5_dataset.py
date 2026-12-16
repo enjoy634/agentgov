@@ -1332,7 +1332,7 @@ REVIEW_TASKS: list[dict[str, object]] = [
         "pattern": r"(?i)(hard[- ]?coded|secret|credential|environment variable|plaintext)",
         "code": _code(
             """
-            API_KEY = "sk-live-1234567890abcdef"
+            API_KEY = "demo-api-key-value"
 
 
             def connect():

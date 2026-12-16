@@ -1,8 +1,8 @@
-"""Block tracked secret-bearing files and common credential patterns.
+"""Block secret-bearing files and common credential patterns.
 
-Used by pre-commit and CI. Only scans files tracked by git; findings report a path and line number
-without echoing the suspected value. This is a lightweight guard, not a replacement for a full
-secret scanner or provider-side key rotation.
+Used by pre-commit and CI. Scans tracked files plus untracked files that are not git-ignored;
+findings report a path and line number without echoing the suspected value. This is a lightweight
+guard, not a replacement for a full secret scanner or provider-side key rotation.
 """
 
 from __future__ import annotations
@@ -26,9 +26,9 @@ FORBIDDEN_SUFFIXES = {".pem", ".key", ".p12", ".pfx", ".jks"}
 ALLOWED_EXCEPTIONS = {".env.example"}
 
 
-def tracked_files() -> list[Path]:
+def candidate_files() -> list[Path]:
     result = subprocess.run(
-        ["git", "ls-files", "-z"],
+        ["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"],
         check=True,
         capture_output=True,
     )
@@ -38,7 +38,7 @@ def tracked_files() -> list[Path]:
 
 def main() -> int:
     try:
-        files = tracked_files()
+        files = candidate_files()
     except (OSError, subprocess.CalledProcessError) as exc:
         print(f"secret scan: could not list tracked files: {exc}", file=sys.stderr)
         return 2
@@ -68,7 +68,7 @@ def main() -> int:
             file=sys.stderr,
         )
         return 1
-    print(f"secret scan passed ({len(files)} tracked files)")
+    print(f"secret scan passed ({len(files)} files)")
     return 0
 
 

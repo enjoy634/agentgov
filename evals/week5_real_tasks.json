@@ -753,7 +753,7 @@
       "title": "Review an API client",
       "prompt": "Review the Python code in client.py. Identify the main correctness or security issue. Write your findings to review.md. Start each finding with the exact function name followed by a colon and a short issue category. Do not modify client.py.",
       "setup_files": {
-        "client.py": "API_KEY = \"sk-live-1234567890abcdef\"\n\n\ndef connect():\n    return Client(api_key=API_KEY)\n"
+        "client.py": "API_KEY = \"demo-api-key-value\"\n\n\ndef connect():\n    return Client(api_key=API_KEY)\n"
       },
       "scorers": [
         {
