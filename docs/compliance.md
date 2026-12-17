@@ -46,6 +46,9 @@ self-hosted or opt-in, and payload capture should be off by default.
   rejected immediately; rotate a key if it was ever exposed.
 - Traces and logs are treated as sensitive: they can contain workspace content and model output.
   Review before sharing; do not publish traces from private repositories.
+- Week 7 adds automatic redaction for common credential patterns and known configured secrets in
+  stored session events, approval action snapshots, audit details, and logs. It is not DLP: workspace
+  files, session titles, and encoded/obfuscated secrets remain outside that filter.
 - If a key is ever exposed (committed, pasted into a chat, shown in a log, or screenshotted), revoke
   and rotate it at the provider immediately. Removing it from a later commit is not sufficient.
 - Commit history was rewritten to remove a personal email and display name; commits now use a
@@ -62,6 +65,9 @@ self-hosted or opt-in, and payload capture should be off by default.
 - Sandbox sessions are container-local and not restart-persistent. The sandbox has no per-container
   CPU/memory limits or network allowlist yet, relies on Docker Desktop/WSL2 on this host, and has
   not been independently audited. It is containment, not a hardened boundary.
+- In-flight sessions are reconciled fail-closed after a gateway restart: pending approvals are
+  rejected and SDK conversation state is quarantined, so interrupted work is not replayed. The
+  operator must start a fresh turn, which does not include the interrupted conversation context.
 - The terminal tool can read files and environment variables accessible to the execution user. In
   local mode that includes `.env`; in sandbox mode the model configuration/credentials are passed to
   the in-container Agent Server. The model provider sees prompts and tool observations either way.

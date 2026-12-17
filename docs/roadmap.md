@@ -314,6 +314,52 @@ Week 6 acceptance: same eval set shows measured token/cost effect; traces visibl
   compaction threshold, retry gating, timeout usage under-reporting, and process-local/unprotected
   observability endpoints.
 
+## Week 7 (Hardening and security) — daily checklist
+
+**Status: complete (accelerated, 2026-12-17).** See [week7-summary.md](week7-summary.md).
+
+Week 7 acceptance: recovery rate measured; security tests green; CI covers unit + integration.
+
+### Day 1 — Fail-closed restart reconciliation
+
+- [x] Add startup reconciliation for sessions left `running`/`waiting_for_confirmation`: mark them
+  `error`, reject pending approvals with audit entries and `approval_decided` events, emit a
+  `GatewayRestart` error, and quarantine their SDK state. Add Prometheus counters.
+- [x] Do not replay interrupted work. A later turn starts from fresh SDK state; old workspace files
+  and the database event history remain. Document the manual real-SDK finding that continuing a
+  waiting conversation produced malformed tool-call history.
+
+### Day 2 — Fault injection
+
+- [x] Add a real-uvicorn, hard-kill/restart E2E test with two active sessions; after restart both
+  are reconciled and both complete fresh turns (2/2, recovery rate 1.0 for this injected scenario).
+- [x] Add an automated integration test for a stale pending approval: it is rejected, SDK state is
+  quarantined, and a fresh turn finishes. Manually verify the same fail-closed path with the real
+  SDK and DeepSeek.
+
+### Day 3 — Secret redaction
+
+- [x] Add pattern + known-secret redaction for runtime event payloads, approval action snapshots,
+  audit details, and logging (message/args/extras/traceback). Keep live tool arguments untouched.
+- [x] Remove provider exception text from LLM spans; extend the secret scanner with AgentGov
+  project-key and JWT-like patterns.
+
+### Day 4 — Adversarial policy and E2E tests
+
+- [x] Add adversarial policy tests: case/chaining/newline patterns, anchored-rule limitations,
+  precedence conflicts, path traversal and Windows case handling, malformed conditions, and
+  cross-project approval IDOR.
+- [x] Add a live HTTP E2E test for session flow, metrics, and console, plus subprocess fault
+  injection; these run in CI.
+- [x] 80 tests pass locally; ruff, format, mypy, and secret scan pass.
+
+### Day 5 — Docs and close
+
+- [x] Add [week7-summary.md](week7-summary.md), update README/architecture/threat model/roadmap,
+  and record known limits (fail-closed context loss, sandbox orphan containers, pattern redaction
+  is not DLP, syntactic policy engine, approval revalidation still missing).
+- [x] CI green for code commit `90802a2` (run `50042955322`: quality + agent-sdk).
+
 ## Notes on metrics
 
 - Report pass rate with confidence intervals (Wilson) when task counts are small, and state the number

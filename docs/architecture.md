@@ -69,9 +69,11 @@ the plan for the remaining weeks and must not be described as finished.
 - Emits normalized events (message, tool call, tool result, approval request, error) to the event
   store and SSE subscribers.
 - Isolates the rest of the code from SDK API changes; pin the SDK version in `pyproject.toml`/`uv.lock`.
-- Local conversations use SDK persistence and can survive a gateway restart; optional
-  `DockerWorkspace` sessions run the Agent Server in a per-session container through
-  `RemoteConversation`.
+- Local conversations use SDK persistence. After a gateway restart, Week 7 startup reconciliation
+  treats sessions left active as orphaned: they are marked `error`, pending approvals are rejected,
+  and their SDK state directories are quarantined so a later turn starts fresh instead of resuming
+  an unverified in-flight history. Optional `DockerWorkspace` sessions run the Agent Server in a
+  per-session container through `RemoteConversation` and are not restart-recoverable.
 
 ### Policy engine and approval gateway — [implemented week 3, with limits]
 
@@ -86,8 +88,12 @@ the plan for the remaining weeks and must not be described as finished.
   requests return 409.
 - Policy denials and approval requests/decisions are session events. The durable audit log covers
   project/key/policy/quota/approval actions; it does not yet log every event or auth failure.
-- Not yet implemented: per-action approvals and re-evaluating policy when an already-approved
-  batch resumes.
+- The engine is syntactic: `command_regex` applies Python `re.search` to the raw command string,
+  and path checks are lexical (including Windows case-folding and `..` normalization). It does not
+  parse shell syntax or resolve symlinks. Week 7 adversarial tests document that anchored patterns
+  can miss leading whitespace or chained commands; use unanchored tokens/inline flags and a
+  default-deny posture. Per-action approvals and re-evaluating policy when an already-approved batch
+  resumes are still not implemented.
 
 ### Workspace and sandbox — [Docker path implemented week 3, with limits]
 
@@ -150,7 +156,7 @@ the plan for the remaining weeks and must not be described as finished.
 - Limits: there is no trace UI or prompt-content capture in the gateway spans; LLM spans are separate
   roots rather than children of a session span; metrics are in-memory per process.
 
-## Core data model (Week 5 state)
+## Core data model (Week 7 state)
 
 | Table | Purpose |
 |---|---|
@@ -175,8 +181,32 @@ the plan for the remaining weeks and must not be described as finished.
    second decision returns 409.
 4. On approval the pending batch is executed; on rejection the SDK records the rejection and the
    agent resumes. Approvals bind to the batch, not to an individual action.
-5. Local sessions use SDK persistence and can continue after a gateway restart; sandbox sessions
-   are container-local and cannot be resumed after a gateway restart.
+5. Local sessions use SDK persistence, but an in-flight confirmation is not replayed after a
+   gateway restart: startup reconciliation marks the session `error`, rejects pending approvals, and
+   quarantines the SDK state so an operator can start a fresh turn. Sandbox sessions are
+   container-local and cannot be resumed after a gateway restart.
+
+### Startup recovery and secret handling — [implemented week 7]
+
+- On startup, sessions left in `running` or `waiting_for_confirmation` are reconciled fail-closed:
+  the session becomes `error`, an explanatory `runtime_error` (`type=GatewayRestart`) is appended,
+  and an audit entry records any rejected pending approvals. That path does not replay or execute
+  interrupted actions.
+- The SDK state directory for an interrupted session is moved under
+  `<state_root>/interrupted/<session_id>-<timestamp>-<suffix>`; workspace files are kept. A later
+  message creates a fresh conversation, losing prior in-flight context but preserving the database
+  event history. Prometheus counters report reconciled sessions and rejected stale approvals.
+- A hard-kill/restart E2E test and an automated integration test exercise this behavior. An early
+  real-SDK experiment that tried to continue a waiting conversation failed with malformed tool-call
+  history, which is why the design chooses fail-closed reconciliation instead of replay.
+- `SecretRedactor` masks common credential patterns (provider keys, bearer/basic auth, key-value
+  secrets, private-key blocks, JWT-like tokens, AgentGov keys) and known configured secrets
+  (admin key, LLM key, URL passwords, secret-like environment values). It is applied recursively to
+  runtime event payloads, approval action snapshots, audit details, and log records. LLM wrapper
+  traces record only the exception type, not provider exception text.
+- Redaction is not DLP: workspace files, session titles, encoded/obfuscated secrets, and provider
+  formats not covered by the patterns can still contain sensitive data. `/metrics` remains
+  unauthenticated and process-local.
 
 ## Trust boundaries
 

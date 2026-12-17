@@ -12,9 +12,9 @@ AgentGov 构建在 [OpenHands Software Agent SDK](https://github.com/OpenHands/s
 补齐团队让 Agent 接触真实仓库前所需要的平台能力：项目隔离、基于确定性策略的工具控制、人工审批、
 配额、审计日志，以及可复现的评测对比。
 
-> **当前状态：第 6 周完成**：在 Week 5 的 40 任务、基线与控制台之上，新增评测重试/压缩/治理消融、
-> OpenTelemetry 追踪、Prometheus 指标、结构化日志与可测量报告；第 7 周开始加固与安全，详见
-> [docs/roadmap.md](docs/roadmap.md)。本文档不声称任何尚未实现的能力。
+> **当前状态：第 7 周完成**：在 Week 6 消融与可观测性、Week 5 的 40 任务、基线与控制台之上，
+> 新增 fail-closed 重启恢复、密钥脱敏、对抗性策略测试与进程级 kill/restart E2E 测试；第 8 周进行
+> 最终评测与发布，详见 [docs/roadmap.md](docs/roadmap.md)。本文档不声称任何尚未实现的能力。
 
 ## 为什么做这个项目
 
@@ -65,12 +65,16 @@ AgentGov 构建在 [OpenHands Software Agent SDK](https://github.com/OpenHands/s
 - Week 6 在同一 40 任务集上测量了消融：新基线、2 次尝试重试、`max_events=10` 压缩、allow-all 治理；
   报告与 trace 样本已提交。单次运行波动较大且结论多为负面：重试未挽回失败任务，激进压缩提高成本
   并导致 2 个超时，端到端治理开销低于噪声；策略引擎微基准约 8 µs/决策。
+- 加固：网关重启时，上一进程遗留的活跃会话按 fail-closed 对账（标记 `error`、拒绝待审批、隔离
+  SDK 状态），后续只能由操作员发起新回合；模式/已知值密钥脱敏覆盖会话事件、审批动作、审计详情和
+  日志。真实 uvicorn 子进程强杀/重启 E2E 中 2/2 个被注入会话通过新回合恢复；对抗性策略与脱敏测试
+  已加入测试套件，详见 [docs/week7-summary.md](docs/week7-summary.md)。
 - OpenHands SDK runtime 适配层（本地工作线程、事件/状态有序投递）与确定性 fake 后端
   （测试用 `AGENTGOV_RUNTIME_BACKEND=fake`）。
 - Docker Compose（PostgreSQL + API）与 GitHub Actions CI。
 - `scripts/check_sdk.py`：验证 OpenHands SDK 可导入且提供所需工具。
 
-计划中（见 [docs/roadmap.md](docs/roadmap.md)）：加固与安全、最终评测与发布。
+计划中（见 [docs/roadmap.md](docs/roadmap.md)）：最终评测、演示与发布。
 
 ## 快速开始
 

@@ -13,9 +13,9 @@ and adds the layer teams need before letting agents touch real repositories: pro
 deterministic policy-based tool control, human approval, quotas, audit logs, and reproducible
 evaluation.
 
-> **Status:** Week 6 complete: evaluation retry/compaction/governance ablations, OpenTelemetry
-> tracing, Prometheus metrics, structured logs, and measured reports are added on top of the Week 5
-> 40-task set, baseline, and console. Week 7 (hardening and security) is next; see
+> **Status:** Week 7 complete: fail-closed restart reconciliation, secret redaction, adversarial
+> policy tests, and process-kill E2E tests are added on top of the Week 6 ablations, observability,
+> 40-task set, baseline, and console. Week 8 (final evaluation and release) is next; see
 > [docs/roadmap.md](docs/roadmap.md). Nothing in this README claims behavior that is not implemented.
 
 ## Why AgentGov
@@ -82,13 +82,17 @@ evaluation.
   The single-run results are noisy and mostly negative: retry recovered no failed task, aggressive
   compaction raised cost and caused two timeouts, and end-to-end governance overhead was below run
   noise. The deterministic policy-engine microbenchmark measured ~8 µs per decision.
+- Hardening: on startup, sessions left active by a previous gateway process are reconciled
+  fail-closed (marked `error`, pending approvals rejected, SDK state quarantined); only a fresh
+  operator turn continues. Pattern/known-value secret redaction covers runtime events, approval
+  actions, audit details, and logs. A real uvicorn subprocess kill/restart E2E test recovered both
+  injected sessions with fresh turns (2/2); adversarial policy and redaction tests are in the suite.
 - Runtime adapter over the OpenHands SDK (local worker threads, ordered event/status delivery) plus a
   deterministic fake backend for tests (`AGENTGOV_RUNTIME_BACKEND=fake`).
 - Docker Compose (PostgreSQL + API) and GitHub Actions CI.
 - `scripts/check_sdk.py` to verify the OpenHands SDK is importable and exposes the tools we build on.
 
-Planned (tracked in [docs/roadmap.md](docs/roadmap.md)): hardening and security, final evaluation
-and release.
+Planned (tracked in [docs/roadmap.md](docs/roadmap.md)): final evaluation, demo, and release.
 
 ## Architecture (target)
 
@@ -311,7 +315,7 @@ src/agentgov/        FastAPI app, settings, ORM models, API routes
 src/agentgov/evaluation/  Eval datasets, scorers, runner, reports, CLI
 web/                 Minimal browser console (HTML/CSS/JS)
 migrations/          Alembic migration environment and revisions
-tests/               Async API tests against an isolated SQLite database
+tests/               Unit, integration, and subprocess E2E tests against isolated SQLite storage
 scripts/             SDK verification spike, tracked-file secret scanner
 evals/               Sample datasets and dataset-format documentation
 reports/             Committed evaluation reports
@@ -322,6 +326,12 @@ docs/                Architecture, roadmap, ADRs, threat model
 
 - Never commit credentials. `.env` is git-ignored, and pre-commit/CI run
   `scripts/check_secrets.py` to block common token patterns and tracked secret files.
+- **Restart and redaction:** sessions left active by a killed gateway are reconciled fail-closed on
+  startup (error, stale approvals rejected, SDK state quarantined) rather than replayed. Runtime
+  events, approval action snapshots, audit details, and logs pass through pattern and known-secret
+  redaction. This is not DLP: workspace files, session titles, and obfuscated/encoded secrets may
+  still contain sensitive data. See [docs/week7-summary.md](docs/week7-summary.md) and the
+  [threat model](docs/security/threat-model.md).
 - Running an agent sends prompts and workspace context to the configured model provider. Traces
   (`.hello-work/trace.jsonl`) and the local database may contain code and model output; treat them
   as sensitive and keep them git-ignored.
