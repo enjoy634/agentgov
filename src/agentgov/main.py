@@ -1,3 +1,5 @@
+import asyncio
+import hmac
 import logging
 import time
 from collections.abc import AsyncIterator, Awaitable, Callable, Sequence
@@ -44,6 +46,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         app.state.engine = engine
         app.state.session_factory = session_factory
         app.state.settings = resolved
+        app.state.admission_lock = asyncio.Lock()
         if resolved.auto_create_tables:
             async with engine.begin() as connection:
                 await connection.run_sync(Base.metadata.create_all)
@@ -103,7 +106,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         lifespan=lifespan,
     )
     app.state.settings = resolved
-    configure_logging(resolved.log_level, resolved.log_format)
+    configure_logging(resolved.log_level, resolved.log_format, redactor)
     install_redaction_filter(redactor)
     if resolved.cors_origins:
         app.add_middleware(
@@ -139,7 +142,20 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(api_router)
 
     @app.get("/metrics", include_in_schema=False)
-    async def prometheus_metrics() -> Response:
+    async def prometheus_metrics(request: Request) -> Response:
+        metrics_token = resolved.metrics_token
+        if metrics_token is not None:
+            supplied = request.headers.get("x-metrics-token", "")
+            authorization = request.headers.get("authorization", "")
+            if authorization.lower().startswith("bearer "):
+                supplied = authorization[7:].strip()
+            if not hmac.compare_digest(supplied, metrics_token.get_secret_value()):
+                return Response(
+                    content="Unauthorized\n",
+                    status_code=401,
+                    media_type="text/plain",
+                    headers={"WWW-Authenticate": "Bearer"},
+                )
         return Response(content=render_metrics(), media_type="text/plain; version=0.0.4")
 
     web_dir = Path(__file__).resolve().parents[2] / "web"

@@ -55,6 +55,38 @@ async def test_metrics_endpoint_exposes_governance_counters(client: AsyncClient)
     assert 'agentgov_session_events_total{kind="message"}' in text
 
 
+async def test_metrics_token_and_method_label_normalization(tmp_path: Path) -> None:
+    settings = Settings(
+        environment="test",
+        database_url=f"sqlite+aiosqlite:///{tmp_path.as_posix()}/metrics.db",
+        auto_create_tables=True,
+        runtime_backend="fake",
+        workspace_root=str(tmp_path / "workspaces"),
+        state_root=str(tmp_path / "state"),
+        reports_root=str(tmp_path / "reports"),
+        admin_api_key="test-admin-key",
+        metrics_token="metrics-test-token",
+    )
+    app: FastAPI = create_app(settings)
+    async with LifespanManager(app):
+        transport = ASGITransport(app=app)
+        async with AsyncClient(transport=transport, base_url="http://test") as anonymous:
+            assert (await anonymous.get("/metrics")).status_code == 401
+        async with AsyncClient(
+            transport=transport,
+            base_url="http://test",
+            headers={"Authorization": "Bearer test-admin-key"},
+        ) as client:
+            unknown_method = await client.request("FOOBAR", "/api/v1/projects")
+            assert unknown_method.status_code == 405
+            metrics = await client.get(
+                "/metrics", headers={"Authorization": "Bearer metrics-test-token"}
+            )
+            assert metrics.status_code == 200
+            assert 'method="OTHER"' in metrics.text
+            assert 'method="FOOBAR"' not in metrics.text
+
+
 async def test_tracing_writes_session_tool_and_approval_spans(tmp_path: Path) -> None:
     trace_file = tmp_path / "traces.jsonl"
     settings = Settings(

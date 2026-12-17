@@ -47,8 +47,9 @@ self-hosted or opt-in, and payload capture should be off by default.
 - Traces and logs are treated as sensitive: they can contain workspace content and model output.
   Review before sharing; do not publish traces from private repositories.
 - Week 7 adds automatic redaction for common credential patterns and known configured secrets in
-  stored session events, approval action snapshots, audit details, and logs. It is not DLP: workspace
-  files, session titles, and encoded/obfuscated secrets remain outside that filter.
+  stored session events, approval action snapshots, audit details, and logs. v0.1.1 fixes a JSON
+  exception-traceback bypass and masks mapping keys, but this is still not DLP: workspace files,
+  session titles, and encoded/obfuscated secrets remain outside that filter.
 - If a key is ever exposed (committed, pasted into a chat, shown in a log, or screenshotted), revoke
   and rotate it at the provider immediately. Removing it from a later commit is not sufficient.
 - Commit history was rewritten to remove a personal email and display name; commits now use a
@@ -75,6 +76,15 @@ self-hosted or opt-in, and payload capture should be off by default.
   prompts and non-sensitive repositories. Never point the demo at production credentials or
   customer data.
 - The platform is not yet suitable for multi-tenant or regulated workloads.
+- Quota and timeout controls are guardrails, not a project-wide hard financial limit: the admission
+  lock is process-local, concurrent runs can each receive the remaining headroom, token checks occur
+  at policy-cycle boundaries, and a timed-out worker thread can outlive the timeout. Set provider-side
+  spending limits; treat reported usage on timed-out tasks as a lower bound. `/metrics` exposes
+  operational metadata and is open by default unless `AGENTGOV_METRICS_TOKEN` is configured.
+- Licensing/service-term review is not automated. Updated direct third-party notices and a generated
+  dependency inventory are starting points only; complete the open items in
+  [docs/legal-review-checklist.md](legal-review-checklist.md) before commercial redistribution,
+  customer data, or production deployment.
 
 ## Model provider terms and content
 

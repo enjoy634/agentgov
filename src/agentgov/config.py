@@ -40,6 +40,9 @@ class Settings(BaseSettings):
     context_compaction_max_events: int | None = Field(default=None, ge=8)
     # Required for project management and API-key bootstrap; never committed.
     admin_api_key: SecretStr | None = None
+    # Optional bearer token for the Prometheus scrape endpoint. When unset, /metrics
+    # remains open for local development; bind the gateway to a trusted network.
+    metrics_token: SecretStr | None = None
 
 
 class LlmSettings(BaseSettings):

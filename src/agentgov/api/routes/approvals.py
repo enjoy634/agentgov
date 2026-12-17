@@ -3,12 +3,14 @@ from typing import Annotated
 from fastapi import APIRouter, HTTPException, Query, Request, status
 
 from agentgov.api.auth import Principal, ProjectMember, ProjectViewer
-from agentgov.models import ApprovalStatus, Session
+from agentgov.models import ApprovalStatus, Project, Session, SessionStatus
 from agentgov.repositories import approvals as repo
+from agentgov.repositories.quotas import remaining_usage_budgets
 from agentgov.runtime.base import RuntimeNotConfiguredError, SessionBusyError
 from agentgov.runtime.events import RuntimeEvent
 from agentgov.schemas import ApprovalDecisionRequest, ApprovalRead
 from agentgov.services.audit import actor_label, record_audit
+from agentgov.services.quotas import QuotaExceededError, enforce_run_start
 from agentgov.services.sessions import build_runtime_spec
 
 router = APIRouter(prefix="/projects/{project_id}/approvals", tags=["approvals"])
@@ -58,13 +60,35 @@ async def _decide(
     runtime_reason = reason or (
         "Rejected by operator" if decision is ApprovalStatus.REJECTED else None
     )
-    async with request.app.state.session_factory() as db:
+    async with request.app.state.admission_lock, request.app.state.session_factory() as db:
         approval = await repo.get_approval(db, project_id=project_id, approval_id=approval_id)
         if approval is None:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Approval not found.")
+        if approval.status != ApprovalStatus.PENDING.value:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Approval has already been decided.",
+            )
         session = await db.get(Session, approval.session_id)
         if session is None:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Session not found.")
+        project = await db.get(Project, project_id)
+        if project is None:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Project not found.")
+        try:
+            await enforce_run_start(db, project=project, session=session)
+        except QuotaExceededError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS, detail=str(exc)
+            ) from exc
+        token_budget, cost_budget = await remaining_usage_budgets(db, project=project)
+        spec = build_runtime_spec(
+            session.id,
+            session.workspace_dir,
+            request.app.state.settings,
+            max_run_tokens=token_budget,
+            max_run_cost_usd=cost_budget,
+        )
         updated = await repo.claim_decision(
             db,
             project_id=project_id,
@@ -94,7 +118,6 @@ async def _decide(
         await db.refresh(updated)
         result = ApprovalRead.model_validate(updated)
         session_id = session.id
-        spec = build_runtime_spec(session.id, session.workspace_dir, request.app.state.settings)
 
     await request.app.state.recorder.record_event(
         session_id,
@@ -119,6 +142,15 @@ async def _decide(
     except SessionBusyError as exc:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
     except RuntimeNotConfiguredError as exc:
+        await request.app.state.recorder.record_event(
+            session_id,
+            RuntimeEvent(
+                kind="runtime_error",
+                source="environment",
+                payload={"type": type(exc).__name__, "message": str(exc)},
+            ),
+        )
+        await request.app.state.recorder.record_status(session_id, SessionStatus.ERROR.value)
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(exc)
         ) from exc

@@ -170,6 +170,12 @@ class SdkAgentExecutor:
                 timed_out = True
                 with contextlib.suppress(Exception):
                     await runtime.stop(session_id)
+                # Give a cooperative interrupt a short chance to finish so its
+                # final usage events can be captured. If the worker does not stop,
+                # aclose() below still only waits a bounded time; reported cost for
+                # such a leaked worker remains a lower bound.
+                with contextlib.suppress(TimeoutError):
+                    await asyncio.wait_for(done.wait(), timeout=10.0)
         finally:
             with contextlib.suppress(Exception):
                 await runtime.aclose()

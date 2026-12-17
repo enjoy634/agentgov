@@ -1,5 +1,14 @@
 # AgentGov v0.1.0 — final evaluation report
 
+> **Post-release correction (v0.1.1):** the benchmark numbers below are unchanged and no new model
+> runs were made. A later code review found that v0.1.0's security/budget summary was too broad:
+> the JSON log formatter could bypass exception redaction, mapping keys were not redacted, quota
+> checks were not serialized and some approval paths skipped them, usage accounting could lose new
+> conversation increments, there was no in-run cost budget, timed-out usage was a lower bound, and
+> third-party notices were incomplete. These are addressed or bounded in
+> [v0.1.1](../docs/releases/v0.1.1.md); the open legal/privacy items are tracked in the
+> [checklist](../docs/legal-review-checklist.md). The v0.1.0 report remains a historical record.
+
 Compiled on 2026-12-17 from committed reports. **No new model runs were executed for this report.**
 The target is `evals/week5_real_tasks.json` version `1.0.0`, canonical SHA-256
 `71bce2aaa5167dddb2ea7ecaeaa23c32adf18854d59ea187ba818e2842c90692`, model
@@ -58,12 +67,14 @@ wall time.
 
 ## Security and operational validation (not a benchmark)
 
-- 80 pytest tests pass: unit, API/integration, policy adversarial cases, secret-redaction tests,
-  startup recovery, real HTTP E2E, and the process-kill fault-injection test.
+- 80 pytest tests passed at v0.1.0: unit, API/integration, policy adversarial cases,
+  secret-redaction tests, startup recovery, real HTTP E2E, and the process-kill fault-injection
+  test. v0.1.1 adds 9 regression tests for redaction and budget/admission defects (89 pass locally).
 - Secret scanner passes; `.env` is not tracked and was never tracked in repository history; commit
   author emails use the GitHub noreply address.
 - Secret redaction covers event payloads, approval action snapshots, audit details, and logs using
-  common credential patterns plus configured secret values. It is not DLP.
+  common credential patterns plus configured secret values. It is not DLP. v0.1.1 fixes a JSON
+  exception-traceback bypass and masks mapping keys.
 - This report is compiled from committed raw reports; no new model calls were made for it.
   Re-running the benchmark commands yourself requires your own LLM credentials and incurs
   provider charges.
@@ -77,6 +88,11 @@ wall time.
 - Policy rules are syntactic (Python regex + lexical paths); shell syntax, symlinks, and
   re-evaluating an already-approved batch are not handled. See the
   [threat model](../docs/security/threat-model.md) and [Week 7 summary](../docs/week7-summary.md).
+- v0.1.1 quota admission is process-local; concurrent runs can each receive remaining headroom,
+  token budgets are checked per policy cycle, and a timed-out worker thread may outlive the
+  timeout. Per-run SDK cost budgets are guardrails, not a project-wide provider hard limit. Set
+  provider-side spend limits. Licensing and data-protection review remains a human task (see the
+  [legal checklist](../docs/legal-review-checklist.md)).
 - The release demo is the console/API flow already exercised in tests and documented in the
   repository; no video was produced.
 

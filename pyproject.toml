@@ -1,6 +1,6 @@
 [project]
 name = "agentgov"
-version = "0.1.0"
+version = "0.1.1"
 description = "Governance and evaluation platform for coding agents, built on the OpenHands Software Agent SDK."
 readme = "README.md"
 requires-python = ">=3.12"

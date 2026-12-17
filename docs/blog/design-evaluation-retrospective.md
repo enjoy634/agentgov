@@ -3,6 +3,12 @@
 *Repository-internal technical retrospective, 2026-12-17. This is not an externally published blog
 post.*
 
+> **Post-release correction:** a subsequent review found that v0.1.0's original log formatter could
+> bypass exception redaction, mapping keys were not masked, and its quota/usage implementation had
+> gaps. [v0.1.1 release notes](../releases/v0.1.1.md) record the technical fixes and the limits that
+> remain. The evidence numbers below are unchanged; the security/budget conclusions in this
+> retrospective should be read with that correction.
+
 ## The premise
 
 Coding agents can run shell commands, edit files, and reach the network. Telling them to be careful
@@ -113,7 +119,9 @@ combines common credential patterns with known configured secrets. The design in
 the live tool arguments untouched so execution semantics do not change. It is not DLP: workspace
 files, session titles, encoded secrets, and uncovered provider formats can still contain sensitive
 data. The honest posture is to say what is controlled, run the secret scanner in CI, and keep `.env`
-out of the repository.
+out of the repository. The v0.1.0 review also showed why "a filter exists" is not enough: the JSON
+formatter re-formatted raw exception objects and dictionary keys escaped recursive masking. v0.1.1
+fixes both and adds regression tests; the filter is still not DLP.
 
 ### The policy engine is syntactic
 

@@ -56,6 +56,9 @@ class _SessionRunner:
     thread: threading.Thread | None = None
     stop_requested: bool = False
     awaiting_approval: bool = False
+    usage_snapshot: tuple[int, int, float] = (0, 0, 0)
+    run_token_budget: int | None = None
+    run_token_baseline: int = 0
 
 
 class LocalSdkRuntime:
@@ -160,6 +163,7 @@ class LocalSdkRuntime:
             if runner.awaiting_approval:
                 raise SessionBusyError(f"Session {spec.session_id} is waiting for approval.")
             runner.stop_requested = False
+            runner.spec = spec
         self._start_thread(runner, text=text, reject_reason=None)
 
     async def resume(self, spec: SessionRuntimeSpec) -> None:
@@ -182,6 +186,7 @@ class LocalSdkRuntime:
             runner.stop_requested = False
             runner.awaiting_approval = False
             runner.thread = None
+            runner.spec = spec
         self._start_thread(runner, text=None, reject_reason=None)
 
     async def reject_pending(self, spec: SessionRuntimeSpec, reason: str) -> None:
@@ -204,6 +209,7 @@ class LocalSdkRuntime:
             runner.stop_requested = False
             runner.awaiting_approval = False
             runner.thread = None
+            runner.spec = spec
         self._start_thread(runner, text=None, reject_reason=reason)
 
     def _run_worker(
@@ -213,8 +219,10 @@ class LocalSdkRuntime:
         reject_reason: str | None,
     ) -> None:
         session_id = runner.spec.session_id
+        conversation: Any | None = None
         try:
             conversation = self._ensure_conversation(runner)
+            self._apply_run_budgets(conversation, runner)
             if runner.stop_requested:
                 self._enqueue_status(session_id, SessionStatus.STOPPED.value)
                 return
@@ -226,6 +234,9 @@ class LocalSdkRuntime:
             self._drive(conversation, runner)
         except Exception as exc:
             runner.awaiting_approval = False
+            if conversation is not None:
+                with contextlib.suppress(Exception):
+                    self._emit_usage_if_available(conversation, runner)
             logger.exception("SDK runtime failed for session %s", session_id)
             self._enqueue_event(
                 session_id,
@@ -242,7 +253,10 @@ class LocalSdkRuntime:
         session_id = runner.spec.session_id
         for _ in range(_MAX_POLICY_CYCLES):
             conversation.run()
-            self._emit_usage_if_available(conversation, session_id)
+            self._emit_usage_if_available(conversation, runner)
+            if self._token_budget_exceeded(conversation, runner):
+                self._fail_token_budget(conversation, runner)
+                return
             if self._execution_status(conversation) != "waiting_for_confirmation":
                 self._enqueue_status(
                     session_id, self._resolve_status(conversation, runner.stop_requested)
@@ -331,24 +345,102 @@ class LocalSdkRuntime:
 
         raise RuntimeError(f"Policy confirmation loop exceeded {_MAX_POLICY_CYCLES} iterations.")
 
-    def _emit_usage_if_available(self, conversation: Any, session_id: str) -> None:
+    def _apply_run_budgets(self, conversation: Any, runner: _SessionRunner) -> None:
+        spec = runner.spec
+        prompt, completion, _cost = self._conversation_usage(conversation)
+        runner.run_token_baseline = prompt + completion
+        runner.run_token_budget = spec.max_run_tokens
+        try:
+            if spec.max_run_cost_usd is None:
+                conversation.max_budget_per_run = None
+            else:
+                current_cost = self._conversation_usage(conversation)[2]
+                conversation.max_budget_per_run = current_cost + max(0.0, spec.max_run_cost_usd)
+        except (AttributeError, NotImplementedError):
+            if spec.max_run_cost_usd is not None:
+                logger.warning(
+                    "Conversation for session %s does not support updating an in-run "
+                    "cost budget; the cap set at conversation creation may be stale",
+                    spec.session_id,
+                )
+
+    def _token_budget_exceeded(self, conversation: Any, runner: _SessionRunner) -> bool:
+        if runner.run_token_budget is None:
+            return False
+        prompt, completion, _cost = self._conversation_usage(conversation)
+        return (prompt + completion) - runner.run_token_baseline > runner.run_token_budget
+
+    def _fail_token_budget(self, conversation: Any, runner: _SessionRunner) -> None:
+        session_id = runner.spec.session_id
+        prompt, completion, _cost = self._conversation_usage(conversation)
+        used = max(0, (prompt + completion) - runner.run_token_baseline)
+        reason = (
+            "Project token quota exceeded during the run "
+            f"({used} tokens used against a run budget of {runner.run_token_budget})."
+        )
+        runner.awaiting_approval = False
+        if self._execution_status(conversation) == "waiting_for_confirmation":
+            with contextlib.suppress(Exception):
+                conversation.reject_pending_actions(reason)
+        self._enqueue_event(
+            session_id,
+            RuntimeEvent(
+                kind="runtime_error",
+                source="environment",
+                payload={"type": "TokenQuotaExceeded", "message": reason},
+            ),
+        )
+        self._enqueue_status(session_id, SessionStatus.ERROR.value)
+
+    @staticmethod
+    def _conversation_usage(conversation: Any) -> tuple[int, int, float]:
+        stats = getattr(conversation, "conversation_stats", None)
+        if stats is None:
+            return 0, 0, 0.0
+        try:
+            metrics = stats.get_combined_metrics()
+            token_usage = metrics.accumulated_token_usage
+            return (
+                int(getattr(token_usage, "prompt_tokens", 0) or 0),
+                int(getattr(token_usage, "completion_tokens", 0) or 0),
+                float(getattr(metrics, "accumulated_cost", 0.0) or 0.0),
+            )
+        except Exception:
+            logger.warning("Could not read conversation usage", exc_info=True)
+            return 0, 0, 0.0
+
+    def _emit_usage_if_available(self, conversation: Any, runner: _SessionRunner) -> None:
         stats = getattr(conversation, "conversation_stats", None)
         if stats is None:
             return
         try:
             metrics = stats.get_combined_metrics()
-            token_usage = metrics.accumulated_token_usage
-            payload = {
-                "model": str(getattr(metrics, "model_name", "")),
-                "prompt_tokens": int(getattr(token_usage, "prompt_tokens", 0) or 0),
-                "completion_tokens": int(getattr(token_usage, "completion_tokens", 0) or 0),
-                "cost_usd": float(getattr(metrics, "accumulated_cost", 0.0) or 0.0),
-            }
         except Exception:
-            logger.exception("could not read usage metrics for session %s", session_id)
+            logger.warning(
+                "Could not read usage for session %s",
+                runner.spec.session_id,
+                exc_info=True,
+            )
             return
+        prompt, completion, cost = self._conversation_usage(conversation)
+        previous = runner.usage_snapshot
+        delta = (
+            max(0, prompt - previous[0]),
+            max(0, completion - previous[1]),
+            max(0.0, cost - previous[2]),
+        )
+        runner.usage_snapshot = (prompt, completion, cost)
+        payload = {
+            "model": str(getattr(metrics, "model_name", "")),
+            "prompt_tokens": prompt,
+            "completion_tokens": completion,
+            "cost_usd": cost,
+            "delta_prompt_tokens": delta[0],
+            "delta_completion_tokens": delta[1],
+            "delta_cost_usd": delta[2],
+        }
         self._enqueue_event(
-            session_id,
+            runner.spec.session_id,
             RuntimeEvent(kind="usage", source="platform", payload=payload),
         )
 
@@ -498,6 +590,7 @@ class LocalSdkRuntime:
                     callbacks=[on_sdk_event],
                     visualizer=None,
                     delete_on_close=False,
+                    max_budget_per_run=spec.max_run_cost_usd,
                 )
             except Exception:
                 workspace.cleanup()
@@ -512,6 +605,7 @@ class LocalSdkRuntime:
                 callbacks=[on_sdk_event],
                 visualizer=None,
                 delete_on_close=False,
+                max_budget_per_run=spec.max_run_cost_usd,
             )
         if self._policy_provider is not None:
             conversation.set_confirmation_policy(AlwaysConfirm())

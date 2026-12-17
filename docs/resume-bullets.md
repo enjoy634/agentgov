@@ -1,10 +1,14 @@
-# Resume bullets — AgentGov v0.1.0
+# Resume bullets — AgentGov v0.1.1
+
+> Updated after the v0.1.1 hardening patch. The original v0.1.0 claims about log redaction and
+> quota enforcement were too broad; see [v0.1.1 release notes](releases/v0.1.1.md) and the
+> [open legal review checklist](legal-review-checklist.md). Do not present this as production-ready.
 
 Use these with the qualifications below. Numbers come from committed reports on a synthetic 40-task
 suite, one model, and single runs per configuration; they are not an external benchmark or a
 production reliability claim. Evidence: [final evaluation report](../reports/final-evaluation.md),
 [Week 6 summary](week6-summary.md), [Week 7 summary](week7-summary.md), and
-[v0.1.0 release notes](releases/v0.1.0.md).
+[v0.1.0 release notes](releases/v0.1.0.md), and [v0.1.1 release notes](releases/v0.1.1.md).
 
 ## English
 
@@ -21,8 +25,12 @@ production reliability claim. Evidence: [final evaluation report](../reports/fin
   the deterministic policy engine at **8.009 µs per decision** (mean).
 - Hardened the gateway with **startup fail-closed reconciliation** (stale sessions errored, pending
   approvals rejected, SDK state quarantined) and **secret redaction** in stored events, approvals,
-  audit details, and logs; added Prometheus/OpenTelemetry/JSON logs and **80 tests**, including a
+  audit details, and logs; added Prometheus/OpenTelemetry/JSON logs and **89 tests**, including a
   real-uvicorn **hard-kill/restart E2E** that recovered **2/2** injected sessions via fresh turns.
+- Post-release hardening after a security review: fixed a **JSON exception-traceback redaction
+  bypass** and mapping-key leakage, serialized quota admission (including approval continuation),
+  switched to **additive usage accounting**, and added per-run SDK cost budgets plus token-budget
+  checkpoints. Documented the remaining process-local/concurrency/timeout limits.
 - Delivered a minimal operator console with live event polling, approval controls, and an
   admin-only **evaluation diff** view; exercised the complete approval flow in a real browser against
   a local gateway.
@@ -39,8 +47,11 @@ production reliability claim. Evidence: [final evaluation report](../reports/fin
   上升 **40.9%** 并产生 2 个超时；重试未挽回其唯一失败任务；端到端治理开销低于运行波动；策略引擎
   规则评估均值 **8.009 µs/次**。
 - 完成网关加固：**启动 fail-closed 重启对账**（遗留会话标错、拒绝待审批、隔离 SDK 状态）以及
-  **事件/审批/审计/日志脱敏**；加入 Prometheus/OpenTelemetry/JSON 日志与 **80 个测试**，包括真实
+  **事件/审批/审计/日志脱敏**；加入 Prometheus/OpenTelemetry/JSON 日志与 **89 个测试**，包括真实
   uvicorn **强杀/重启 E2E**，2/2 个注入会话经新回合恢复。
+- 发布后依据安全复审加固：修复 **JSON 异常堆栈绕过脱敏** 与字典键名泄露；将配额准入（含审批继续
+  运行）串行化；改为**增量用量记账**；新增按运行传递的 SDK 成本预算与 token 预算检查点，并记录
+  仍存在的进程内锁、并发超卖与超时限制。
 - 交付最小控制台：事件轮询时间线、审批操作与管理员专属的**评测 diff**视图；在真实浏览器中针对
   本地网关走通完整审批流程。
 
@@ -52,4 +63,6 @@ production reliability claim. Evidence: [final evaluation report](../reports/fin
   work.
 - Production/sandbox security maturity; the threat model lists unimplemented controls, and the
   sandbox is not a hardened boundary.
+- That quotas are a project-wide hard financial brake, that timeouts guarantee the worker stops,
+  or that licensing/legal review is complete; the canonical limits are in the v0.1.1 release notes.
 - 100% recovery or reliability; the 2/2 recovery result is one small fault-injection scenario.

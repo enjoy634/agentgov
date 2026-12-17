@@ -5,7 +5,8 @@ that are licensed separately. This file is informational; it does not change any
 license. When redistributing source releases, container images, or binaries that bundle
 dependencies, include the required copyright and license notices for each dependency.
 
-Direct runtime dependencies (licenses checked from installed package metadata on 2026-12-14):
+Direct runtime dependencies (declared licenses read from installed package metadata on
+2026-12-17; metadata has not been independently reconciled with every license file):
 
 | Package | License |
 |---|---|
@@ -13,20 +14,42 @@ Direct runtime dependencies (licenses checked from installed package metadata on
 | aiosqlite | MIT |
 | asyncpg | Apache-2.0 |
 | fastapi | MIT |
-| pydantic | MIT |
+| opentelemetry-api | Apache-2.0 |
+| opentelemetry-exporter-otlp-proto-http | Apache-2.0 |
+| opentelemetry-sdk | Apache-2.0 |
 | pydantic-settings | MIT |
+| prometheus-client | Apache-2.0 AND BSD-2-Clause |
 | sqlalchemy | MIT |
 | sse-starlette | BSD-3-Clause |
 | uvicorn | BSD-3-Clause |
-| openhands-sdk / openhands-tools (OpenHands Software Agent SDK) | MIT |
-| litellm (used via the OpenHands SDK) | MIT |
+| openhands-sdk (optional `agent` extra) | MIT — see note below |
+| openhands-tools (optional `agent` extra) | MIT — see note below |
+| openhands-workspace (optional `agent` extra) | MIT — see note below |
+| openhands-agent-server (optional `agent` extra) | MIT — see note below |
+
+Transitive runtime packages of note: `pydantic` (MIT), `starlette` (BSD-3-Clause), and
+`litellm` (MIT, used via the OpenHands SDK).
 
 Development tools (pytest, ruff, mypy, pre-commit, httpx, and others) are used under their own
 licenses and are not part of the runtime distribution.
 
+This table is an **engineering inventory, not a legal review**. A broader, generated inventory of
+the resolved core and optional-`agent` dependency closures is in
+[docs/legal-review-inventory.md](docs/legal-review-inventory.md); it flags entries with missing
+license metadata or compound/custom/copyleft terms. Before redistributing a bundle that contains
+these dependencies, a human must verify actual license files, include required notices, and check
+service terms for real-model, OTLP, and Langfuse use. See
+[docs/legal-review-checklist.md](docs/legal-review-checklist.md).
+
 ## OpenHands Software Agent SDK
 
-The OpenHands Software Agent SDK is licensed under the MIT License:
+The four OpenHands packages used by the optional `agent` extra are published from the same
+upstream repository (<https://github.com/OpenHands/software-agent-sdk>). The repository and the
+earlier project note identify it as MIT-licensed. The installed 1.69.0 distribution metadata for
+these packages does not carry a license field, so this attribution is based on the upstream
+repository and must be confirmed against the pinned source before redistribution.
+
+The upstream MIT license text is:
 
 ```text
 MIT License

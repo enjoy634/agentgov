@@ -13,10 +13,12 @@ AgentGov 构建在 [OpenHands Software Agent SDK](https://github.com/OpenHands/s
 补齐团队让 Agent 接触真实仓库前所需要的平台能力：项目隔离、基于确定性策略的工具控制、人工审批、
 配额、审计日志，以及可复现的评测对比。
 
-> **当前状态：第 8 周完成。** AgentGov **v0.1.0（预发布）** 已作为 GitHub Release 发布：
-> [发布页](https://github.com/enjoy634/agentgov/releases/tag/v0.1.0) ·
-> [发布说明](docs/releases/v0.1.0.md)。平台、评测证据、复盘和简历要点均在本仓库中；本文档不声称
-> 任何尚未实现的能力。
+> **当前状态：第 8 周完成，之后追加了一个发布后加固补丁。** AgentGov **v0.1.1（预发布）** 已作为
+> GitHub Release 发布：[发布页](https://github.com/enjoy634/agentgov/releases/tag/v0.1.1) ·
+> [发布说明](docs/releases/v0.1.1.md)。该补丁修复了 v0.1.0 发布后复审发现的脱敏与预算记账缺陷，
+> 但项目仍**未达到生产加固或法律审查完成的标准**。请查看
+> [法律/隐私人工审核清单](docs/legal-review-checklist.md) 与发布说明中的剩余限制。平台、评测证据、
+> 复盘和简历要点均在本仓库中。
 
 ## 为什么做这个项目
 
@@ -41,8 +43,12 @@ AgentGov 构建在 [OpenHands Software Agent SDK](https://github.com/OpenHands/s
   决定会持久化并写入会话事件。真实 SDK 冒烟已验证拒绝与“批准 → 恢复 → 完成”全流程
   （审批粒度为一个待执行批次，与 SDK confirmation API 一致）。
 - 项目配额：owner 可配置 `max_sessions`、`max_concurrent_sessions`、`max_tokens`、
-  `max_cost_usd`（`GET`/`PATCH /api/v1/projects/{project_id}/quota`）；创建会话或启动运行时
-  超限返回 429。每次运行后从 SDK 指标采集 token/成本写入会话与 `usage` 事件；token/成本在运行前检查。
+  `max_cost_usd`（`GET`/`PATCH /api/v1/projects/{project_id}/quota`）。会话创建、发送消息及
+  批准/拒绝的准入由网关进程内的准入锁串行化；会话在释放锁前被标记为 `running`，审批继续运行时
+  也会重新检查配额。会话/项目用量累加运行时给出的显式增量，不再使用单会话最大值的取高水位算法。
+  运行时拿到剩余 token/成本余量：成本通过 SDK `max_budget_per_run` 设置，token 预算在每个策略周期
+  后检查。这些是护栏，不是多 worker 或并发运行下项目级金融硬保证；详见
+  [v0.1.1 限制](docs/releases/v0.1.1.md)。
 - 只追加审计日志（`audit_logs`）：记录项目创建、API Key 创建/撤销、策略规则增删改、配额更新、
   审批决定；owner 可通过 `GET /api/v1/projects/{project_id}/audit-logs` 查看。
 - 可选 Docker 沙箱：设置 `AGENTGOV_SANDBOX_ENABLED=true` 后，每个会话通过 `openhands-workspace`
@@ -61,26 +67,32 @@ AgentGov 构建在 [OpenHands Software Agent SDK](https://github.com/OpenHands/s
   批准/拒绝待审批批次，管理员还可读取配对评测报告并比较逐任务状态变化。已用真实浏览器针对本地网关
   和 DeepSeek 走通“发送 → 审批 → finished → eval diff”流程。
 - 可观测性：`/metrics` 暴露 Prometheus 指标（HTTP、会话/事件计数、工具调用、审批、策略拒绝、
-  token/成本增量）；可选 OpenTelemetry span 覆盖会话运行、工具调用、审批等待、策略拒绝和真实 LLM
-  调用，并支持可选 JSON 结构化日志。启用追踪时默认写本地 JSONL，也可通过 OTLP/HTTP 导出（包括
-  可选 Langfuse OTLP 接入）。
+  token/成本增量；未知 HTTP 方法标签归一为 `OTHER`）。设置 `AGENTGOV_METRICS_TOKEN` 可要求
+  bearer token；本地开发默认仍开放。可选 OpenTelemetry span 覆盖会话运行、工具调用、审批等待、
+  策略拒绝和真实 LLM 调用，并支持可选 JSON 结构化日志。启用追踪时默认写本地 JSONL，也可通过
+  OTLP/HTTP 导出（包括可选 Langfuse OTLP 接入）。
 - Week 6 在同一 40 任务集上测量了消融：新基线、2 次尝试重试、`max_events=10` 压缩、allow-all 治理；
   报告与 trace 样本已提交。单次运行波动较大且结论多为负面：重试未挽回失败任务，激进压缩提高成本
   并导致 2 个超时，端到端治理开销低于噪声；策略引擎微基准约 8 µs/决策。
 - 加固：网关重启时，上一进程遗留的活跃会话按 fail-closed 对账（标记 `error`、拒绝待审批、隔离
   SDK 状态），后续只能由操作员发起新回合；模式/已知值密钥脱敏覆盖会话事件、审批动作、审计详情和
-  日志。真实 uvicorn 子进程强杀/重启 E2E 中 2/2 个被注入会话通过新回合恢复；对抗性策略与脱敏测试
-  已加入测试套件，详见 [docs/week7-summary.md](docs/week7-summary.md)。
+  日志，v0.1.1 还堵住了 JSON 异常堆栈绕过脱敏的缺陷，并脱敏字典键名；但这仍不是 DLP。真实 uvicorn
+  子进程强杀/重启 E2E 中 2/2 个被注入会话通过新回合恢复；对抗性策略与脱敏测试已加入测试套件，
+  详见 [docs/week7-summary.md](docs/week7-summary.md)。
 - OpenHands SDK runtime 适配层（本地工作线程、事件/状态有序投递）与确定性 fake 后端
   （测试用 `AGENTGOV_RUNTIME_BACKEND=fake`）。
 - Docker Compose（PostgreSQL + API）与 GitHub Actions CI。
 - `scripts/check_sdk.py`：验证 OpenHands SDK 可导入且提供所需工具。
 
-**发布与证据：** [最终评测报告](reports/final-evaluation.md) ·
+**发布与证据：** [v0.1.1 发布说明](docs/releases/v0.1.1.md) ·
+[最终评测报告](reports/final-evaluation.md) ·
 [设计与评测复盘](docs/blog/design-evaluation-retrospective.md) ·
-[简历要点](docs/resume-bullets.md) · [Week 8 总结](docs/week8-summary.md)。2026-12-17 的全新克隆
-验证中，核心/开发依赖安装与 80 个测试累计 97.9 秒完成（克隆 56.6 秒；测试阶段 18.72 秒）；
-详细数据与限制见最终评测报告。v0.1.0 之后的待办追踪于 [docs/roadmap.md](docs/roadmap.md)。
+[简历要点](docs/resume-bullets.md) · [Week 8 总结](docs/week8-summary.md) ·
+[法律/隐私人工审核清单](docs/legal-review-checklist.md) ·
+[第三方依赖清单](docs/legal-review-inventory.md)。2026-12-17 的全新克隆验证针对 v0.1.0 代码：
+核心/开发依赖安装与 80 个测试累计 97.9 秒完成（克隆 56.6 秒；测试阶段 18.72 秒）；v0.1.1 新增
+9 个回归测试，本地通过 89 个。v0.1.0 发布说明作为历史记录保留并附勘误；v0.1.0 之后的待办追踪于
+[docs/roadmap.md](docs/roadmap.md)。
 
 ## 快速开始
 
@@ -263,6 +275,16 @@ uv run pre-commit install
 
 - 不要提交任何凭据。`.env` 已被 git 忽略；pre-commit 与 CI 会运行 `scripts/check_secrets.py`
   拦截常见 token 模式和被跟踪的密钥文件。
+- **重启与脱敏：** 网关重启时，被终止进程遗留的活跃会话按 fail-closed 对账（error、拒绝陈旧审批、
+  隔离 SDK 状态）。运行时事件、审批动作快照、审计详情和日志都经过模式/已知值脱敏；JSON 异常堆栈
+  不再绕过脱敏，字典键名也会被遮盖。但这仍不是 DLP：工作区文件、会话标题、编码/混淆密钥仍可能含
+  敏感数据，详见 [threat model](docs/security/threat-model.md) 与
+  [v0.1.1 发布说明](docs/releases/v0.1.1.md)。
+- **配额只是护栏，不是服务商硬上限。** 准入锁是进程内的；并发运行可能各自拿到当时的剩余额度；
+  token 预算只在策略周期边界检查；超时后 Python worker 可能仍存活。请把模型服务商的消费限额作为
+  最后一道刹车，不要把超时报告的 usage 当作完整成本。
+- **指标暴露面：** `/metrics` 含运行与业务活动元数据（不含提示词或 API Key）；不应公开时请设置
+  `AGENTGOV_METRICS_TOKEN` 并限制网络访问。
 - 运行 Agent 时，提示词和工作区上下文会发送给所配置的模型服务商；本地 trace（`.hello-work/trace.jsonl`）
   与数据库可能包含代码和模型输出，应视为敏感数据并保持 git 忽略。
 - **沙箱状态：** 默认情况下会话和 hello-agent 演示直接在宿主机上运行工具。设置
@@ -297,9 +319,12 @@ uv run pre-commit install
 - [第 2 周总结](docs/week2-summary.md)
 - [第 8 周总结](docs/week8-summary.md)
 - [v0.1.0 发布说明](docs/releases/v0.1.0.md)
+- [v0.1.1 发布说明（安全与预算加固）](docs/releases/v0.1.1.md)
 - [最终评测报告](reports/final-evaluation.md)
 - [设计与评测复盘](docs/blog/design-evaluation-retrospective.md)
 - [简历要点](docs/resume-bullets.md)
+- [法律、许可与隐私人工审核清单](docs/legal-review-checklist.md)
+- [第三方运行时依赖清单（元数据）](docs/legal-review-inventory.md)
 - [威胁模型](docs/security/threat-model.md)
 - [合规、隐私与数据处理](docs/compliance.md)
 - 架构决策记录：[0001](docs/adr/0001-record-architecture-decisions.md)、

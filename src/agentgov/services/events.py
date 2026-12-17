@@ -78,23 +78,33 @@ class SessionEventRecorder:
             if event.kind == "usage":
                 session = await db.get(Session, session_id)
                 if session is not None:
-                    old_prompt = session.prompt_tokens
-                    old_completion = session.completion_tokens
-                    old_cost = session.cost_usd
-                    prompt = event.payload.get("prompt_tokens")
-                    completion = event.payload.get("completion_tokens")
-                    cost = event.payload.get("cost_usd")
-                    if isinstance(prompt, (int, float)):
-                        session.prompt_tokens = max(session.prompt_tokens, int(prompt))
-                    if isinstance(completion, (int, float)):
-                        session.completion_tokens = max(session.completion_tokens, int(completion))
-                    if isinstance(cost, (int, float)):
-                        session.cost_usd = max(session.cost_usd, float(cost))
-                    usage_delta = (
-                        session.prompt_tokens - old_prompt,
-                        session.completion_tokens - old_completion,
-                        max(0.0, session.cost_usd - old_cost),
+                    # Runtime usage events carry the cumulative usage for one
+                    # conversation plus explicit deltas. Accumulate deltas so a new
+                    # conversation after a restart cannot be swallowed by an old
+                    # high-water mark. Older/manual events without delta fields are
+                    # treated as additive payloads.
+                    prompt_delta = event.payload.get(
+                        "delta_prompt_tokens", event.payload.get("prompt_tokens")
                     )
+                    completion_delta = event.payload.get(
+                        "delta_completion_tokens", event.payload.get("completion_tokens")
+                    )
+                    cost_delta = event.payload.get("delta_cost_usd", event.payload.get("cost_usd"))
+                    added_prompt = (
+                        max(0, int(prompt_delta)) if isinstance(prompt_delta, (int, float)) else 0
+                    )
+                    added_completion = (
+                        max(0, int(completion_delta))
+                        if isinstance(completion_delta, (int, float))
+                        else 0
+                    )
+                    added_cost = (
+                        max(0.0, float(cost_delta)) if isinstance(cost_delta, (int, float)) else 0.0
+                    )
+                    session.prompt_tokens += added_prompt
+                    session.completion_tokens += added_completion
+                    session.cost_usd += added_cost
+                    usage_delta = (added_prompt, added_completion, added_cost)
             if event.kind == "approval_required":
                 session = await db.get(Session, session_id)
                 if session is not None:

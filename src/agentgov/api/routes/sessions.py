@@ -1,3 +1,4 @@
+import contextlib
 from collections.abc import AsyncIterator
 from pathlib import Path
 from typing import Annotated
@@ -10,11 +11,13 @@ from agentgov.api.auth import ProjectMember, ProjectViewer
 from agentgov.api.deps import get_db
 from agentgov.models import Project, SessionStatus
 from agentgov.repositories import sessions as repo
+from agentgov.repositories.quotas import remaining_usage_budgets
 from agentgov.runtime.base import (
     RuntimeNotConfiguredError,
     SessionBusyError,
     UnknownSessionError,
 )
+from agentgov.runtime.events import RuntimeEvent
 from agentgov.schemas import (
     MessageCreate,
     SessionActionResponse,
@@ -44,31 +47,34 @@ async def create_session(
     db: DbSession,
     access: ProjectMember,
 ) -> SessionRead:
-    project = await db.get(Project, project_id)
-    if project is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Project not found.")
-    try:
-        await enforce_session_creation(db, project=project)
-    except QuotaExceededError as exc:
-        raise HTTPException(status_code=status.HTTP_429_TOO_MANY_REQUESTS, detail=str(exc)) from exc
+    async with request.app.state.admission_lock:
+        project = await db.get(Project, project_id)
+        if project is None:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Project not found.")
+        try:
+            await enforce_session_creation(db, project=project)
+        except QuotaExceededError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS, detail=str(exc)
+            ) from exc
 
-    session = await repo.create_session(db, project_id=project_id, title=payload.title)
-    workspace_root = Path(request.app.state.settings.workspace_root)
-    workspace_dir = (workspace_root / session.id).resolve()
-    workspace_dir.mkdir(parents=True, exist_ok=True)
-    session.workspace_dir = str(workspace_dir)
-    await record_audit(
-        db,
-        project_id=project_id,
-        actor=actor_label(access.api_key_id, is_admin=access.is_admin),
-        action="session.create",
-        resource_type="session",
-        resource_id=session.id,
-        details={"title": session.title},
-    )
-    await db.commit()
-    await db.refresh(session)
-    return SessionRead.model_validate(session)
+        session = await repo.create_session(db, project_id=project_id, title=payload.title)
+        workspace_root = Path(request.app.state.settings.workspace_root)
+        workspace_dir = (workspace_root / session.id).resolve()
+        workspace_dir.mkdir(parents=True, exist_ok=True)
+        session.workspace_dir = str(workspace_dir)
+        await record_audit(
+            db,
+            project_id=project_id,
+            actor=actor_label(access.api_key_id, is_admin=access.is_admin),
+            action="session.create",
+            resource_type="session",
+            resource_id=session.id,
+            details={"title": session.title},
+        )
+        await db.commit()
+        await db.refresh(session)
+        return SessionRead.model_validate(session)
 
 
 @router.get("", response_model=list[SessionRead], summary="List sessions in a project")
@@ -113,7 +119,7 @@ async def send_message(
     _access: ProjectMember,
 ) -> SessionActionResponse:
     settings = request.app.state.settings
-    async with request.app.state.session_factory() as db:
+    async with request.app.state.admission_lock, request.app.state.session_factory() as db:
         session = await repo.get_session(db, project_id=project_id, session_id=session_id)
         if session is None:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Session not found.")
@@ -121,6 +127,11 @@ async def send_message(
             raise HTTPException(
                 status_code=status.HTTP_409_CONFLICT,
                 detail="Session is waiting for approval.",
+            )
+        if session.status == SessionStatus.RUNNING.value:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Session is already running.",
             )
         project = await db.get(Project, project_id)
         if project is None:
@@ -131,16 +142,47 @@ async def send_message(
             raise HTTPException(
                 status_code=status.HTTP_429_TOO_MANY_REQUESTS, detail=str(exc)
             ) from exc
-        spec = build_runtime_spec(session.id, session.workspace_dir, settings)
+        token_budget, cost_budget = await remaining_usage_budgets(db, project=project)
+        spec = build_runtime_spec(
+            session.id,
+            session.workspace_dir,
+            settings,
+            max_run_tokens=token_budget,
+            max_run_cost_usd=cost_budget,
+        )
+        # Reserve the session as active before releasing the admission lock so
+        # concurrent requests see the active count immediately.
+        await request.app.state.recorder.record_status(session_id, SessionStatus.RUNNING.value)
 
     try:
         await request.app.state.runtime.send_message(spec, payload.text)
     except SessionBusyError as exc:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
     except RuntimeNotConfiguredError as exc:
+        await request.app.state.recorder.record_event(
+            session_id,
+            RuntimeEvent(
+                kind="runtime_error",
+                source="environment",
+                payload={"type": type(exc).__name__, "message": str(exc)},
+            ),
+        )
+        await request.app.state.recorder.record_status(session_id, SessionStatus.ERROR.value)
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(exc)
         ) from exc
+    except Exception as exc:
+        with contextlib.suppress(Exception):
+            await request.app.state.recorder.record_event(
+                session_id,
+                RuntimeEvent(
+                    kind="runtime_error",
+                    source="environment",
+                    payload={"type": type(exc).__name__, "message": str(exc)},
+                ),
+            )
+            await request.app.state.recorder.record_status(session_id, SessionStatus.ERROR.value)
+        raise
     return SessionActionResponse(session_id=session_id)
 
 

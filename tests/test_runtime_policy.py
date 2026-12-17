@@ -59,6 +59,44 @@ class _TestRuntime(LocalSdkRuntime):
         return list(conversation.pending_actions)
 
 
+class _MeteredConversation(_ScriptedConversation):
+    def __init__(
+        self,
+        batches: list[list[PendingAction]],
+        *,
+        tokens_per_run: int = 10,
+        cost_per_run: float = 0.001,
+    ) -> None:
+        super().__init__(batches)
+        self._tokens_per_run = tokens_per_run
+        self._cost_per_run = cost_per_run
+        self.prompt_tokens = 0
+        self.completion_tokens = 0
+        self.accumulated_cost = 0.0
+        self.max_budget_per_run: float | None = None
+        self.budgets_at_run_start: list[float | None] = []
+
+    @property
+    def conversation_stats(self) -> Any:
+        return SimpleNamespace(
+            get_combined_metrics=lambda: SimpleNamespace(
+                model_name="fake",
+                accumulated_cost=self.accumulated_cost,
+                accumulated_token_usage=SimpleNamespace(
+                    prompt_tokens=self.prompt_tokens,
+                    completion_tokens=self.completion_tokens,
+                ),
+            )
+        )
+
+    def run(self) -> None:
+        self.budgets_at_run_start.append(self.max_budget_per_run)
+        super().run()
+        self.prompt_tokens += self._tokens_per_run
+        self.completion_tokens += 1
+        self.accumulated_cost += self._cost_per_run
+
+
 def _rule(
     rule_id: str,
     *,
@@ -292,3 +330,138 @@ async def test_sandbox_approvals_are_not_recoverable_after_restart(tmp_path: Pat
     with pytest.raises(SessionBusyError, match="Sandbox session state"):
         await runtime.reject_pending(spec, "no")
     await runtime.aclose()
+
+
+async def _metered_runtime(
+    tmp_path: Path,
+    batches: list[list[PendingAction]],
+    *,
+    tokens_per_run: int = 10,
+    cost_per_run: float = 0.001,
+) -> tuple[
+    _TestRuntime,
+    list[RuntimeEvent],
+    list[str],
+    asyncio.Event,
+    list[_MeteredConversation],
+]:
+    events: list[RuntimeEvent] = []
+    statuses: list[str] = []
+    finished = asyncio.Event()
+    conversations: list[_MeteredConversation] = []
+
+    async def on_event(_session_id: str, event: RuntimeEvent) -> None:
+        events.append(event)
+
+    async def on_status(_session_id: str, status: str) -> None:
+        statuses.append(status)
+        if status == SessionStatus.FINISHED.value:
+            finished.set()
+
+    def factory(_spec: SessionRuntimeSpec, _callback: Any) -> _MeteredConversation:
+        conversation = _MeteredConversation(
+            batches, tokens_per_run=tokens_per_run, cost_per_run=cost_per_run
+        )
+        conversations.append(conversation)
+        return conversation
+
+    async def allow_echo(_session_id: str) -> list[PolicyRule]:
+        return [
+            _rule(
+                "allow-echo",
+                tool="terminal",
+                effect="allow",
+                conditions={"command_regex": r"^echo\b"},
+            )
+        ]
+
+    runtime = _TestRuntime(
+        on_event,
+        on_status,
+        conversation_factory=factory,
+        policy_provider=allow_echo,
+    )
+    return runtime, events, statuses, finished, conversations
+
+
+async def test_token_budget_emits_usage_and_stops_the_run(tmp_path: Path) -> None:
+    runtime, events, statuses, _finished, conversations = await _metered_runtime(
+        tmp_path,
+        [[PendingAction(action_id="a1", tool_name="terminal", action={"command": "echo hi"})]],
+        tokens_per_run=10,
+        cost_per_run=0.001,
+    )
+    spec = SessionRuntimeSpec(
+        session_id=uuid.uuid4().hex,
+        workspace_dir=str(tmp_path / "workspace"),
+        persistence_root=str(tmp_path / "state"),
+        max_run_tokens=5,
+    )
+    await runtime.send_message(spec, "spend too much")
+    for _ in range(200):
+        if SessionStatus.ERROR.value in statuses:
+            break
+        await asyncio.sleep(0.01)
+    await runtime.aclose()
+
+    assert SessionStatus.ERROR.value in statuses
+    assert conversations[0].rejected_reasons
+    assert "token quota" in conversations[0].rejected_reasons[0].lower()
+    error = next(event for event in events if event.kind == "runtime_error")
+    assert error.payload["type"] == "TokenQuotaExceeded"
+    usage = next(event for event in events if event.kind == "usage")
+    assert usage.payload["prompt_tokens"] == 10
+    assert usage.payload["delta_prompt_tokens"] == 10
+    assert usage.payload["delta_cost_usd"] == pytest.approx(0.001)
+
+
+async def test_usage_deltas_and_cost_budget_are_applied_per_run(tmp_path: Path) -> None:
+    runtime, events, statuses, finished, conversations = await _metered_runtime(
+        tmp_path,
+        [[PendingAction(action_id="a1", tool_name="terminal", action={"command": "echo hi"})]],
+        tokens_per_run=1,
+        cost_per_run=0.001,
+    )
+    first_spec = SessionRuntimeSpec(
+        session_id=uuid.uuid4().hex,
+        workspace_dir=str(tmp_path / "workspace"),
+        persistence_root=str(tmp_path / "state"),
+        max_run_cost_usd=0.01,
+    )
+    await runtime.send_message(first_spec, "first")
+    await asyncio.wait_for(finished.wait(), timeout=5)
+    for _ in range(200):
+        runner = runtime._sessions.get(first_spec.session_id)
+        if runner is None or runner.thread is None or not runner.thread.is_alive():
+            break
+        await asyncio.sleep(0.01)
+    finished.clear()
+    second_spec = SessionRuntimeSpec(
+        session_id=first_spec.session_id,
+        workspace_dir=str(tmp_path / "workspace"),
+        persistence_root=str(tmp_path / "state"),
+        max_run_cost_usd=0.02,
+    )
+    await runtime.send_message(second_spec, "second")
+    await asyncio.wait_for(finished.wait(), timeout=5)
+    await runtime.aclose()
+
+    conversation = conversations[0]
+    # Two runs in the first send, one run in the second send. The accumulated
+    # conversation cost is added to headroom so the cap is not reduced by prior spend.
+    assert conversation.budgets_at_run_start[0] == pytest.approx(0.01)
+    assert conversation.budgets_at_run_start[1] == pytest.approx(0.01)
+    assert conversation.budgets_at_run_start[2] == pytest.approx(0.022)
+    usage_events = [event.payload for event in events if event.kind == "usage"]
+    assert len(usage_events) == 3
+    assert [payload["prompt_tokens"] for payload in usage_events] == [1, 2, 3]
+    assert [payload["delta_prompt_tokens"] for payload in usage_events] == [1, 1, 1]
+    assert [payload["delta_cost_usd"] for payload in usage_events] == pytest.approx(
+        [0.001, 0.001, 0.001]
+    )
+    assert statuses == [
+        SessionStatus.RUNNING.value,
+        SessionStatus.FINISHED.value,
+        SessionStatus.RUNNING.value,
+        SessionStatus.FINISHED.value,
+    ]

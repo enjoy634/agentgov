@@ -3,8 +3,9 @@
 Eight-week build plan (assumes roughly 15–20 hours per week). Each week must end in a demoable,
 tested increment. Checkpoints at the end of weeks 4 and 6 decide what gets cut.
 
-**Status (2026-12-17): the eight-week plan is complete. AgentGov v0.1.0 is available as a
-pre-release.** Week 8's scope was adjusted with the user: a repository-internal technical
+**Status (2026-12-17): the eight-week plan is complete, and a post-release hardening patch
+(v0.1.1) is the current pre-release.** It is not production-hardened or legally cleared; see the
+open items below. Week 8's scope was adjusted with the user: a repository-internal technical
 retrospective instead of an external blog, and no demo video, PyPI package, or Docker image
 publication.
 
@@ -406,6 +407,32 @@ reports/scripts.
 ### Day 5 — Close
 
 - [x] README status and release links updated; final quality gates and CI green.
+
+## Post-release review and v0.1.1 hardening (2026-12-17)
+
+**Status: technical patch complete as a pre-release; legal/privacy review items remain open.**
+See [v0.1.1 release notes](releases/v0.1.1.md) and the
+[legal review checklist](legal-review-checklist.md).
+
+- [x] Fix JSON log exception redaction bypass; mask mapping keys recursively; add regression tests.
+- [x] Add a process-local admission lock for session creation, message start, and approval/rejection;
+  mark sessions `running` before dispatch; re-check quotas on approval/rejection continuation.
+- [x] Replace max() usage high-water accounting with additive runtime deltas across conversations.
+- [x] Pass remaining cost headroom to SDK `max_budget_per_run`; check token headroom after each
+  policy cycle; expose `TokenQuotaExceeded` as a runtime error.
+- [x] Improve timeout usage capture (bounded wait after interrupt; emit usage on runtime exception).
+- [x] Normalize unknown HTTP metrics method labels; add optional `AGENTGOV_METRICS_TOKEN` bearer.
+- [x] Update direct third-party notices; add generated transitive inventory and open legal/privacy
+  checklist. These are review aids, not a legal opinion or a completed compliance audit.
+
+Still open (explicitly not claimed as fixed):
+
+- [ ] File/workspace isolation from host and `.env`; the default SDK still runs with user privileges.
+- [ ] Cross-process/multi-worker atomic quota coordination; concurrent-run project-wide budget
+  reservation; per-LLM-call token cutoff; forcibly terminating timed-out worker threads/processes.
+- [ ] Human verification of transitive license obligations, provider terms, data-protection
+  requirements, and trademark/branding before commercial or customer-data use.
+- [ ] Provider-side spending limits as the final backstop (user/account action, not code).
 
 ## Notes on metrics
 

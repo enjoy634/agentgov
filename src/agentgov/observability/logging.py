@@ -39,6 +39,10 @@ _STANDARD_RECORD_KEYS = frozenset(
 class JsonFormatter(logging.Formatter):
     """Small structured log formatter; keeps exception text and extra fields."""
 
+    def __init__(self, redactor: SecretRedactor | None = None) -> None:
+        super().__init__()
+        self._redactor = redactor
+
     def format(self, record: logging.LogRecord) -> str:
         payload: dict[str, Any] = {
             "timestamp": datetime.fromtimestamp(record.created, UTC).isoformat(),
@@ -50,7 +54,14 @@ class JsonFormatter(logging.Formatter):
             if key not in _STANDARD_RECORD_KEYS and not key.startswith("_"):
                 payload[key] = value
         if record.exc_info:
-            payload["exception"] = self.formatException(record.exc_info)
+            # Prefer the already-formatted (and possibly redacted) exception text. Never
+            # re-format raw exc_info over a redacted record.exc_text.
+            exception_text = record.exc_text or self.formatException(record.exc_info)
+            payload["exception"] = (
+                self._redactor.redact_text(exception_text) if self._redactor else exception_text
+            )
+        if self._redactor is not None:
+            payload = self._redactor.redact_value(payload)
         return json.dumps(payload, ensure_ascii=False, default=str)
 
 
@@ -99,7 +110,11 @@ def install_redaction_filter(redactor: SecretRedactor) -> None:
         handler.addFilter(filter_instance)
 
 
-def configure_logging(log_level: str, log_format: str) -> None:
+def configure_logging(
+    log_level: str,
+    log_format: str,
+    redactor: SecretRedactor | None = None,
+) -> None:
     """Apply the JSON formatter when requested; text mode leaves handlers untouched."""
     if log_format != "json":
         return
@@ -107,6 +122,6 @@ def configure_logging(log_level: str, log_format: str) -> None:
     root.setLevel(getattr(logging, log_level.upper(), logging.INFO))
     if not root.handlers:
         root.addHandler(logging.StreamHandler())
-    formatter = JsonFormatter()
+    formatter = JsonFormatter(redactor)
     for handler in root.handlers:
         handler.setFormatter(formatter)

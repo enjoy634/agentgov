@@ -71,8 +71,11 @@ def observe_http_request(
     status: str,
     duration_seconds: float,
 ) -> None:
-    HTTP_REQUESTS_TOTAL.labels(method=method, route=route, status=status).inc()
-    HTTP_REQUEST_DURATION_SECONDS.labels(method=method, route=route).observe(
+    normalized_method = method.upper()
+    if normalized_method not in {"GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"}:
+        normalized_method = "OTHER"
+    HTTP_REQUESTS_TOTAL.labels(method=normalized_method, route=route, status=status).inc()
+    HTTP_REQUEST_DURATION_SECONDS.labels(method=normalized_method, route=route).observe(
         max(0.0, duration_seconds)
     )
 

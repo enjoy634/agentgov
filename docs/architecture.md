@@ -201,12 +201,23 @@ the plan for the remaining weeks and must not be described as finished.
   history, which is why the design chooses fail-closed reconciliation instead of replay.
 - `SecretRedactor` masks common credential patterns (provider keys, bearer/basic auth, key-value
   secrets, private-key blocks, JWT-like tokens, AgentGov keys) and known configured secrets
-  (admin key, LLM key, URL passwords, secret-like environment values). It is applied recursively to
-  runtime event payloads, approval action snapshots, audit details, and log records. LLM wrapper
-  traces record only the exception type, not provider exception text.
+  (admin key, metrics token, LLM key, URL passwords, secret-like environment values). It is applied
+  recursively to runtime event payloads, approval action snapshots, audit details, and log records,
+  including mapping keys. The v0.1.1 fix makes the JSON formatter consume redacted exception text
+  instead of re-formatting raw `exc_info`. LLM wrapper traces record only the exception type, not
+  provider exception text.
 - Redaction is not DLP: workspace files, session titles, encoded/obfuscated secrets, and provider
-  formats not covered by the patterns can still contain sensitive data. `/metrics` remains
-  unauthenticated and process-local.
+  formats not covered by the patterns can still contain sensitive data. `/metrics` is process-local
+  and supports an optional bearer token (`AGENTGOV_METRICS_TOKEN`); it remains open by default.
+- **Quota admission and budgets (v0.1.1):** one gateway-process admission lock serializes session
+  creation, message start, and approval/rejection claims. Message start marks the session `running`
+  before releasing the lock. Usage events carry explicit deltas so session/project totals are additive;
+  remaining cost/token headroom is passed to `LocalSdkRuntime`, which applies SDK
+  `max_budget_per_run` at run start and checks token budgets after each policy cycle. Limits: the
+  lock is not cross-process; concurrent runs can each receive the remaining headroom; token checks
+  are not per LLM call; remote sandbox conversations only receive their cap at creation; and a
+  timed-out Python worker thread may continue. See the [v0.1.1 release notes](releases/v0.1.1.md)
+  and [threat model](security/threat-model.md).
 
 ## Trust boundaries
 

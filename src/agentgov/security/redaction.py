@@ -82,7 +82,10 @@ class SecretRedactor:
         if isinstance(value, str):
             return self.redact_text(value)
         if isinstance(value, Mapping):
-            return {key: self.redact_value(item) for key, item in value.items()}
+            return {
+                self.redact_value(key) if isinstance(key, str) else key: self.redact_value(item)
+                for key, item in value.items()
+            }
         if isinstance(value, list):
             return [self.redact_value(item) for item in value]
         if isinstance(value, tuple):
@@ -97,6 +100,8 @@ def build_secret_redactor(settings: Settings) -> SecretRedactor:
     values: list[str] = []
     if settings.admin_api_key is not None:
         values.append(settings.admin_api_key.get_secret_value())
+    if settings.metrics_token is not None:
+        values.append(settings.metrics_token.get_secret_value())
 
     llm_settings = LlmSettings()
     if llm_settings.api_key is not None:

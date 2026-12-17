@@ -2,6 +2,12 @@
 
 Date: 2026-12-17 (Asia/Shanghai).
 
+> **Post-release note:** a later review found concrete redaction and budget defects in the v0.1.0
+> code, so the original "80 tests / complete" statements below are historical. The
+> [v0.1.1 release notes](releases/v0.1.1.md) record the fixes, 89 passing tests, and the remaining
+> limits; the legal/privacy review is still open in the
+> [checklist](legal-review-checklist.md).
+
 Week 8 closes the eight-week plan. The scope was narrowed with the user to a repository-internal
 technical retrospective (instead of an externally published blog) and **no external blog, demo
 video, PyPI package, or Docker image publication**. The release is a **pre-release** on GitHub.

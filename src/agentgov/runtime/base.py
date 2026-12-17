@@ -15,6 +15,9 @@ class SessionRuntimeSpec:
     session_id: str
     workspace_dir: str
     persistence_root: str
+    # Remaining project budget for this run. None means no project budget is configured.
+    max_run_tokens: int | None = None
+    max_run_cost_usd: float | None = None
 
 
 @dataclass(frozen=True, slots=True)

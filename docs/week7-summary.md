@@ -4,6 +4,10 @@ Date: 2026-12-17 (Asia/Shanghai). Code commit: `90802a2`; CI run
 [50042955322](https://github.com/enjoy634/agentgov/actions/runs/50042955322) (quality + agent-sdk)
 passed. The final docs/report commit is separate.
 
+> **Post-release correction:** the v0.1.1 patch fixes a JSON exception-redaction bypass and
+> mapping-key masking gap in this Week 7 work, plus quota/usage defects recorded in
+> [v0.1.1 release notes](releases/v0.1.1.md). This summary remains a historical record.
+
 ## Delivered
 
 - **Fail-closed startup reconciliation** (`services/recovery.py`):

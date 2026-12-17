@@ -14,11 +14,14 @@ and adds the layer teams need before letting agents touch real repositories: pro
 deterministic policy-based tool control, human approval, quotas, audit logs, and reproducible
 evaluation.
 
-> **Status:** Week 8 complete. AgentGov **v0.1.0 (pre-release)** is published as a GitHub Release:
-> [release page](https://github.com/enjoy634/agentgov/releases/tag/v0.1.0) ·
-> [release notes](docs/releases/v0.1.0.md). The platform, evaluation evidence, retrospective, and
-> resume bullets are all in this repository. Nothing in this README claims behavior that is not
-> implemented.
+> **Status:** Week 8 complete, followed by a post-release hardening patch. AgentGov **v0.1.1
+> (pre-release)** is published as a GitHub Release:
+> [release page](https://github.com/enjoy634/agentgov/releases/tag/v0.1.1) ·
+> [release notes](docs/releases/v0.1.1.md). It fixes concrete redaction and budget-accounting
+> defects found in v0.1.0, but it is **not** production-hardened or legally cleared. See the
+> [open legal/privacy review checklist](docs/legal-review-checklist.md) and the residual limits in
+> the release notes. The platform, evaluation evidence, retrospective, and resume bullets are all
+> in this repository.
 
 ## Why AgentGov
 
@@ -48,9 +51,14 @@ evaluation.
   test verified deny handling and an approve → resume → finish round trip. (Approval granularity is
   one pending batch, matching the SDK's confirmation API.)
 - Project quotas: owner-configurable `max_sessions`, `max_concurrent_sessions`, `max_tokens`, and
-  `max_cost_usd` (`GET`/`PATCH` `/api/v1/projects/{project_id}/quota`). Session creation and run
-  starts return 429 when a limit is exceeded. SDK token/cost metrics are collected after each run
-  into session records and `usage` events; token/cost checks happen before a run starts.
+  `max_cost_usd` (`GET`/`PATCH` `/api/v1/projects/{project_id}/quota`). Session creation, message
+  start, and approval/rejection admission are serialized by a gateway-process admission lock; a
+  session is marked `running` before the lock is released, and approvals re-check quotas.
+  Session/project usage adds explicit runtime deltas instead of taking a per-session maximum.
+  The runtime receives remaining token/cost headroom: SDK `max_budget_per_run` is set for cost,
+  and token budget is checked after each policy cycle. These are guardrails, not a project-wide
+  hard financial guarantee under multi-worker or concurrent runs; see
+  [v0.1.1 limits](docs/releases/v0.1.1.md).
 - Append-only audit log (`audit_logs`): project creation, API-key create/revoke, policy-rule
   create/update/delete, quota updates, and approval decisions are recorded and readable by owners
   via `GET /api/v1/projects/{project_id}/audit-logs`.
@@ -74,11 +82,13 @@ evaluation.
   sessions, watch the live timeline, approve/reject pending batches, and (for admins) fetch paired
   evaluation reports and compare per-task status changes. A real browser flow was exercised against
   a local gateway with DeepSeek and verified through approval to `finished` plus the eval diff view.
-- Observability: unauthenticated Prometheus metrics at `/metrics` (HTTP, session/event counts, tool
-  calls, approvals, policy denials, token/cost deltas), optional OpenTelemetry spans for session
-  runs, tool calls, approval waits, policy denials, and real LLM calls, plus optional JSON logs.
-  Traces default to a local JSONL file when enabled, or export via OTLP/HTTP to a configured
-  endpoint (including optional Langfuse OTLP ingestion).
+- Observability: Prometheus metrics at `/metrics` (HTTP, session/event counts, tool calls,
+  approvals, policy denials, token/cost deltas; unknown HTTP method labels normalize to `OTHER`).
+  Set `AGENTGOV_METRICS_TOKEN` to require a bearer token; the endpoint remains open by default for
+  local development. Optional OpenTelemetry spans cover session runs, tool calls, approval waits,
+  policy denials, and real LLM calls, plus optional JSON logs. Traces default to a local JSONL file
+  when enabled, or export via OTLP/HTTP to a configured endpoint (including optional Langfuse OTLP
+  ingestion).
 - Week 6 measured ablations on the same 40-task set: a fresh baseline, a two-attempt retry run, an
   `max_events=10` compaction run, and an allow-all governance run, with reports and a trace sample.
   The single-run results are noisy and mostly negative: retry recovered no failed task, aggressive
@@ -87,19 +97,26 @@ evaluation.
 - Hardening: on startup, sessions left active by a previous gateway process are reconciled
   fail-closed (marked `error`, pending approvals rejected, SDK state quarantined); only a fresh
   operator turn continues. Pattern/known-value secret redaction covers runtime events, approval
-  actions, audit details, and logs. A real uvicorn subprocess kill/restart E2E test recovered both
-  injected sessions with fresh turns (2/2); adversarial policy and redaction tests are in the suite.
+  actions, audit details, and logs; v0.1.1 also closes a JSON exception-traceback bypass and masks
+  mapping keys. This is still not DLP. A real uvicorn subprocess kill/restart E2E test recovered
+  both injected sessions with fresh turns (2/2); adversarial policy and redaction tests are in the
+  suite.
 - Runtime adapter over the OpenHands SDK (local worker threads, ordered event/status delivery) plus a
   deterministic fake backend for tests (`AGENTGOV_RUNTIME_BACKEND=fake`).
 - Docker Compose (PostgreSQL + API) and GitHub Actions CI.
 - `scripts/check_sdk.py` to verify the OpenHands SDK is importable and exposes the tools we build on.
 
-**Release and evidence:** [final evaluation report](reports/final-evaluation.md) ·
+**Release and evidence:** [v0.1.1 release notes](docs/releases/v0.1.1.md) ·
+[final evaluation report](reports/final-evaluation.md) ·
 [design retrospective](docs/blog/design-evaluation-retrospective.md) ·
 [resume bullets](docs/resume-bullets.md) ·
-[Week 8 summary](docs/week8-summary.md). Fresh-clone verification on 2026-12-17 installed core/dev
-dependencies and ran all 80 tests in 97.9 s cumulative (clone 56.6 s; test phase 18.72 s); details
-and limits are in the final report. Post-v0.1.0 follow-ups are tracked in [docs/roadmap.md](docs/roadmap.md).
+[Week 8 summary](docs/week8-summary.md) ·
+[legal/privacy review checklist](docs/legal-review-checklist.md) ·
+[third-party inventory](docs/legal-review-inventory.md). The fresh-clone verification on
+2026-12-17 was against the v0.1.0 code and ran 80 tests in 97.9 s cumulative (clone 56.6 s; test
+phase 18.72 s); v0.1.1 adds 9 regression tests and passes 89 locally. The v0.1.0 release notes are
+historical and include an erratum. Post-v0.1.0 follow-ups are tracked in
+[docs/roadmap.md](docs/roadmap.md).
 
 ## Architecture (target)
 
@@ -336,9 +353,16 @@ docs/                Architecture, roadmap, ADRs, threat model
 - **Restart and redaction:** sessions left active by a killed gateway are reconciled fail-closed on
   startup (error, stale approvals rejected, SDK state quarantined) rather than replayed. Runtime
   events, approval action snapshots, audit details, and logs pass through pattern and known-secret
-  redaction. This is not DLP: workspace files, session titles, and obfuscated/encoded secrets may
-  still contain sensitive data. See [docs/week7-summary.md](docs/week7-summary.md) and the
-  [threat model](docs/security/threat-model.md).
+  redaction; JSON exceptions no longer bypass it and mapping keys are masked. This is not DLP:
+  workspace files, session titles, and obfuscated/encoded secrets may still contain sensitive
+  data. See [docs/week7-summary.md](docs/week7-summary.md), the
+  [threat model](docs/security/threat-model.md), and the [v0.1.1 notes](docs/releases/v0.1.1.md).
+- **Quotas are guardrails, not a provider hard limit.** The admission lock is process-local; each
+  concurrent run can receive remaining headroom; token budgets are checked at policy-cycle
+  boundaries; and a timed-out Python worker may outlive the timeout. Set provider-side spending
+  limits as the final backstop and do not treat reported cost of a timed-out run as complete.
+- **Metrics exposure:** `/metrics` contains operational metadata (not prompts or API keys). Use
+  `AGENTGOV_METRICS_TOKEN` and network restrictions when it should not be publicly readable.
 - Running an agent sends prompts and workspace context to the configured model provider. Traces
   (`.hello-work/trace.jsonl`) and the local database may contain code and model output; treat them
   as sensitive and keep them git-ignored.
@@ -382,9 +406,12 @@ docs/                Architecture, roadmap, ADRs, threat model
 - [Week 2 summary](docs/week2-summary.md)
 - [Week 8 summary](docs/week8-summary.md)
 - [Release notes v0.1.0](docs/releases/v0.1.0.md)
+- [Release notes v0.1.1 (security and budget hardening)](docs/releases/v0.1.1.md)
 - [Final evaluation report](reports/final-evaluation.md)
 - [Design and evaluation retrospective](docs/blog/design-evaluation-retrospective.md)
 - [Resume bullets](docs/resume-bullets.md)
+- [Legal, licensing, and privacy review checklist (open items)](docs/legal-review-checklist.md)
+- [Third-party runtime inventory (metadata-based manual-review aid)](docs/legal-review-inventory.md)
 - [Threat model](docs/security/threat-model.md)
 - [Compliance, privacy and data handling](docs/compliance.md)
 - Architecture decisions: [0001](docs/adr/0001-record-architecture-decisions.md),

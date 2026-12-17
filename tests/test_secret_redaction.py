@@ -6,7 +6,7 @@ from typing import Any
 from fastapi import FastAPI
 from httpx import AsyncClient
 
-from agentgov.observability.logging import RedactionFilter
+from agentgov.observability.logging import JsonFormatter, RedactionFilter
 from agentgov.runtime.events import RuntimeEvent
 from agentgov.security.redaction import SecretRedactor
 
@@ -58,6 +58,38 @@ def test_redact_value_is_recursive() -> None:
     assert FAKE_OPENAI not in rendered
     assert FAKE_LITERAL not in rendered
     assert redacted["count"] == 3
+
+
+def test_redact_value_masks_mapping_keys() -> None:
+    redactor = SecretRedactor([FAKE_LITERAL])
+    payload = {f"header-{FAKE_OPENAI}": FAKE_LITERAL, "safe": "value"}
+    redacted = redactor.redact_value(payload)
+    assert all(FAKE_OPENAI not in str(key) for key in redacted)
+    assert FAKE_LITERAL not in str(redacted)
+
+
+def test_json_formatter_does_not_reintroduce_raw_exception_secret() -> None:
+    redactor = SecretRedactor([FAKE_LITERAL])
+    record = logging.LogRecord(
+        "agentgov.test",
+        logging.ERROR,
+        __file__,
+        20,
+        "failed",
+        None,
+        None,
+    )
+    try:
+        raise RuntimeError(f"auth {FAKE_OPENAI} literal {FAKE_LITERAL}")
+    except RuntimeError:
+        record.exc_info = sys.exc_info()
+
+    assert RedactionFilter(redactor).filter(record) is True
+    rendered = JsonFormatter(redactor).format(record)
+    payload = json.loads(rendered)
+    assert "exception" in payload
+    assert FAKE_OPENAI not in rendered
+    assert FAKE_LITERAL not in rendered
 
 
 def test_logging_filter_redacts_message_args_extra_and_traceback() -> None:
