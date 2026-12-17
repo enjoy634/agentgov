@@ -43,6 +43,14 @@ POLICY_DENIALS_TOTAL = Counter(
     "agentgov_policy_denials_total",
     "Policy denials recorded.",
 )
+RECONCILED_SESSIONS_TOTAL = Counter(
+    "agentgov_reconciled_sessions_total",
+    "Stale active sessions marked interrupted during gateway startup.",
+)
+STALE_APPROVALS_REJECTED_TOTAL = Counter(
+    "agentgov_stale_approvals_rejected_total",
+    "Pending approvals rejected fail-closed during gateway startup.",
+)
 PROMPT_TOKENS_TOTAL = Counter(
     "agentgov_llm_prompt_tokens_total",
     "Prompt tokens reported by runtime usage events.",

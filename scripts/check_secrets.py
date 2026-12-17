@@ -18,6 +18,10 @@ SECRET_PATTERNS: dict[str, re.Pattern[str]] = {
     "GitHub fine-grained token": re.compile(r"\bgithub_pat_[A-Za-z0-9_]{20,}\b"),
     "AWS access key id": re.compile(r"\bAKIA[0-9A-Z]{16}\b"),
     "Slack token": re.compile(r"\bxox[abprs]-[A-Za-z0-9-]{10,}\b"),
+    "AgentGov API key": re.compile(r"\bag_[A-Za-z0-9_-]{20,}\b"),
+    "JWT-like token": re.compile(
+        r"\beyJ[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{20,}\b"
+    ),
     "private key block": re.compile(r"-----BEGIN (?:RSA |EC |OPENSSH |DSA )?PRIVATE KEY-----"),
 }
 

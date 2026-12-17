@@ -18,6 +18,7 @@ from agentgov.repositories.approvals import create_approval
 from agentgov.repositories.sessions import append_event, list_events
 from agentgov.runtime.events import RuntimeEvent
 from agentgov.schemas import SessionEventRead
+from agentgov.security.redaction import SecretRedactor
 
 logger = logging.getLogger(__name__)
 
@@ -63,12 +64,15 @@ class SessionEventRecorder:
         session_factory: async_sessionmaker[AsyncSession],
         hub: SessionEventHub,
         tracing: SessionTracer | None = None,
+        redactor: SecretRedactor | None = None,
     ) -> None:
         self._session_factory = session_factory
         self._hub = hub
         self._tracing = tracing
+        self._redactor = redactor or SecretRedactor()
 
     async def record_event(self, session_id: str, event: RuntimeEvent) -> None:
+        event = self._redactor.redact_event(event)
         usage_delta: tuple[int, int, float] | None = None
         async with self._session_factory() as db:
             if event.kind == "usage":

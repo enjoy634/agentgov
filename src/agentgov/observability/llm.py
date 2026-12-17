@@ -26,7 +26,9 @@ def build_traced_llm_class(base: Any) -> Any:
                 try:
                     return await super().agenerate(*args, **kwargs)
                 except Exception as exc:
-                    span.record_exception(exc)
+                    # Do not copy provider exception text into traces: it can contain
+                    # request details or credentials. Logs remain redacted separately.
+                    span.set_attribute("error.type", type(exc).__name__)
                     span.set_status(Status(StatusCode.ERROR))
                     raise
 
@@ -41,7 +43,7 @@ def build_traced_llm_class(base: Any) -> Any:
                 try:
                     return super().completion(*args, **kwargs)
                 except Exception as exc:
-                    span.record_exception(exc)
+                    span.set_attribute("error.type", type(exc).__name__)
                     span.set_status(Status(StatusCode.ERROR))
                     raise
 

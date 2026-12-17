@@ -26,6 +26,9 @@ class Settings(BaseSettings):
     trace_file: str = "./data/traces.jsonl"
     cors_origins: list[str] = Field(default_factory=list)
     runtime_backend: Literal["sdk", "fake"] = "sdk"
+    # Test/fault-injection hook: delay the deterministic fake runtime between user and
+    # agent messages so a session stays active long enough to kill/restart a server.
+    fake_runtime_delay_seconds: float = Field(default=0.0, ge=0)
     # Sandboxed sessions run the SDK agent server in a Docker container. Docker
     # must be running and its CLI on PATH; the image must match the SDK version.
     sandbox_enabled: bool = False

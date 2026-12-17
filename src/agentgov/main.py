@@ -15,7 +15,7 @@ from agentgov.api.routes import health
 from agentgov.config import Settings, get_settings
 from agentgov.db import Base, create_database
 from agentgov.models import PolicyRule
-from agentgov.observability.logging import configure_logging
+from agentgov.observability.logging import configure_logging, install_redaction_filter
 from agentgov.observability.metrics import observe_http_request, render_metrics
 from agentgov.observability.tracing import (
     SessionTracer,
@@ -25,7 +25,10 @@ from agentgov.observability.tracing import (
 from agentgov.repositories.policy_rules import list_policy_rules
 from agentgov.runtime import FakeRuntime, LocalSdkRuntime
 from agentgov.runtime.base import Runtime
+from agentgov.security.redaction import build_secret_redactor
+from agentgov.services.audit import configure_audit_redactor
 from agentgov.services.events import SessionEventHub, SessionEventRecorder
+from agentgov.services.recovery import reconcile_interrupted_sessions
 
 logger = logging.getLogger(__name__)
 
@@ -33,6 +36,7 @@ logger = logging.getLogger(__name__)
 def create_app(settings: Settings | None = None) -> FastAPI:
     """Build the FastAPI application; tests pass an isolated ``Settings``."""
     resolved = settings or get_settings()
+    redactor = build_secret_redactor(resolved)
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
@@ -44,15 +48,20 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             async with engine.begin() as connection:
                 await connection.run_sync(Base.metadata.create_all)
         hub = SessionEventHub()
+        configure_audit_redactor(redactor)
         tracing = configure_tracing(resolved)
         session_tracer = SessionTracer(tracing) if tracing is not None else None
-        recorder = SessionEventRecorder(session_factory, hub, session_tracer)
+        recorder = SessionEventRecorder(session_factory, hub, session_tracer, redactor)
         app.state.hub = hub
         app.state.recorder = recorder
         app.state.tracing = tracing
         runtime: Runtime
         if resolved.runtime_backend == "fake":
-            runtime = FakeRuntime(recorder.record_event, recorder.record_status)
+            runtime = FakeRuntime(
+                recorder.record_event,
+                recorder.record_status,
+                delay_seconds=resolved.fake_runtime_delay_seconds,
+            )
         else:
 
             async def load_policy_rules(session_id: str) -> Sequence[PolicyRule]:
@@ -70,6 +79,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 condensation_max_events=resolved.context_compaction_max_events,
             )
         app.state.runtime = runtime
+        app.state.recovery = await reconcile_interrupted_sessions(
+            session_factory,
+            recorder,
+            state_root=resolved.state_root,
+        )
         logger.info("AgentGov started (environment=%s)", resolved.environment)
         try:
             yield
@@ -90,6 +104,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
     app.state.settings = resolved
     configure_logging(resolved.log_level, resolved.log_format)
+    install_redaction_filter(redactor)
     if resolved.cors_origins:
         app.add_middleware(
             CORSMiddleware,
