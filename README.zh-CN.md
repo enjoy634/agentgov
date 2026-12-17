@@ -1,6 +1,7 @@
 # AgentGov
 
 [![CI](https://github.com/enjoy634/agentgov/actions/workflows/ci.yml/badge.svg)](https://github.com/enjoy634/agentgov/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/enjoy634/agentgov?include_prereleases&label=release)](https://github.com/enjoy634/agentgov/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
 **面向代码 Agent 的开源执行治理与评测平台。**
@@ -12,9 +13,10 @@ AgentGov 构建在 [OpenHands Software Agent SDK](https://github.com/OpenHands/s
 补齐团队让 Agent 接触真实仓库前所需要的平台能力：项目隔离、基于确定性策略的工具控制、人工审批、
 配额、审计日志，以及可复现的评测对比。
 
-> **当前状态：第 7 周完成**：在 Week 6 消融与可观测性、Week 5 的 40 任务、基线与控制台之上，
-> 新增 fail-closed 重启恢复、密钥脱敏、对抗性策略测试与进程级 kill/restart E2E 测试；第 8 周进行
-> 最终评测与发布，详见 [docs/roadmap.md](docs/roadmap.md)。本文档不声称任何尚未实现的能力。
+> **当前状态：第 8 周完成。** AgentGov **v0.1.0（预发布）** 已作为 GitHub Release 发布：
+> [发布页](https://github.com/enjoy634/agentgov/releases/tag/v0.1.0) ·
+> [发布说明](docs/releases/v0.1.0.md)。平台、评测证据、复盘和简历要点均在本仓库中；本文档不声称
+> 任何尚未实现的能力。
 
 ## 为什么做这个项目
 
@@ -74,7 +76,11 @@ AgentGov 构建在 [OpenHands Software Agent SDK](https://github.com/OpenHands/s
 - Docker Compose（PostgreSQL + API）与 GitHub Actions CI。
 - `scripts/check_sdk.py`：验证 OpenHands SDK 可导入且提供所需工具。
 
-计划中（见 [docs/roadmap.md](docs/roadmap.md)）：最终评测、演示与发布。
+**发布与证据：** [最终评测报告](reports/final-evaluation.md) ·
+[设计与评测复盘](docs/blog/design-evaluation-retrospective.md) ·
+[简历要点](docs/resume-bullets.md) · [Week 8 总结](docs/week8-summary.md)。2026-12-17 的全新克隆
+验证中，核心/开发依赖安装与 80 个测试累计 97.9 秒完成（克隆 56.6 秒；测试阶段 18.72 秒）；
+详细数据与限制见最终评测报告。v0.1.0 之后的待办追踪于 [docs/roadmap.md](docs/roadmap.md)。
 
 ## 快速开始
 
@@ -289,6 +295,11 @@ uv run pre-commit install
 - [路线图](docs/roadmap.md)
 - [第 1 周 SDK 笔记](docs/notes-week1-sdk.md)
 - [第 2 周总结](docs/week2-summary.md)
+- [第 8 周总结](docs/week8-summary.md)
+- [v0.1.0 发布说明](docs/releases/v0.1.0.md)
+- [最终评测报告](reports/final-evaluation.md)
+- [设计与评测复盘](docs/blog/design-evaluation-retrospective.md)
+- [简历要点](docs/resume-bullets.md)
 - [威胁模型](docs/security/threat-model.md)
 - [合规、隐私与数据处理](docs/compliance.md)
 - 架构决策记录：[0001](docs/adr/0001-record-architecture-decisions.md)、

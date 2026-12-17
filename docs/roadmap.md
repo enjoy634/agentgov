@@ -3,6 +3,11 @@
 Eight-week build plan (assumes roughly 15–20 hours per week). Each week must end in a demoable,
 tested increment. Checkpoints at the end of weeks 4 and 6 decide what gets cut.
 
+**Status (2026-12-17): the eight-week plan is complete. AgentGov v0.1.0 is available as a
+pre-release.** Week 8's scope was adjusted with the user: a repository-internal technical
+retrospective instead of an external blog, and no demo video, PyPI package, or Docker image
+publication.
+
 | Week | Goal | Deliverables | Acceptance |
 |---|---|---|---|
 | 1 | Foundation and SDK spike | Repo scaffold, CI, ADRs, health/project API, `scripts/check_sdk.py` | CI green; local service serves `/healthz` and project CRUD; SDK import check passes |
@@ -359,6 +364,48 @@ Week 7 acceptance: recovery rate measured; security tests green; CI covers unit 
   and record known limits (fail-closed context loss, sandbox orphan containers, pattern redaction
   is not DLP, syntactic policy engine, approval revalidation still missing).
 - [x] CI green for code commit `90802a2` (run `50042955322`: quality + agent-sdk).
+
+## Week 8 (Final evaluation and release) — daily checklist
+
+**Status: complete (scope adjusted, 2026-12-17).** See [week8-summary.md](week8-summary.md).
+
+Week 8 acceptance: fresh clone runs in ~10 minutes; every resume number is traceable to committed
+reports/scripts.
+
+### Day 1 — Final evidence and release notes
+
+- [x] Compile [final-evaluation.md](../reports/final-evaluation.md) from committed Week 5/6 reports
+  and Week 7 validation; no new model runs. Record negative results, variance, and limits.
+- [x] Write [release notes v0.1.0](releases/v0.1.0.md) with features, measured highlights, quick
+  start, limitations, and pre-release status.
+- [x] Write [Week 8 summary](week8-summary.md) and [resume bullets](resume-bullets.md) (English and
+  Chinese) with an explicit "do not claim" list.
+
+### Day 2 — Retrospective and docs
+
+- [x] Write the repository-internal [design/evaluation retrospective](blog/design-evaluation-retrospective.md);
+  do not publish an external blog.
+- [x] Update README/README.zh-CN, roadmap, documentation index, and release badges for v0.1.0.
+
+### Day 3 — Pre-release checks
+
+- [x] Fresh `--depth 1` clone: clone 56.6s, clone + core/dev `uv sync --frozen` 65.8s cumulative,
+  all 80 tests pass by 97.9s cumulative (test phase 18.72s).
+- [x] Pre-release audit: secret scan passed (153 files); no secret-bearing tracked files; `.env`
+  never tracked in history; commit emails use GitHub noreply; no Windows user paths/emails in
+  tracked files. Four Week 6 reports contain the local project path `D:\agent_project`, without a
+  username or credential.
+
+### Day 4 — Version release
+
+- [x] Create annotated tag `v0.1.0` on the final commit and create the GitHub Release marked as a
+  pre-release with the committed release notes; no binaries/packages attached.
+- [x] Scope records: no externally published blog, no demo video, no PyPI upload, no Docker image
+  push.
+
+### Day 5 — Close
+
+- [x] README status and release links updated; final quality gates and CI green.
 
 ## Notes on metrics
 

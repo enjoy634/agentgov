@@ -1,6 +1,7 @@
 # AgentGov
 
 [![CI](https://github.com/enjoy634/agentgov/actions/workflows/ci.yml/badge.svg)](https://github.com/enjoy634/agentgov/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/enjoy634/agentgov?include_prereleases&label=release)](https://github.com/enjoy634/agentgov/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
 **Open-source execution governance and evaluation platform for coding agents.**
@@ -13,10 +14,11 @@ and adds the layer teams need before letting agents touch real repositories: pro
 deterministic policy-based tool control, human approval, quotas, audit logs, and reproducible
 evaluation.
 
-> **Status:** Week 7 complete: fail-closed restart reconciliation, secret redaction, adversarial
-> policy tests, and process-kill E2E tests are added on top of the Week 6 ablations, observability,
-> 40-task set, baseline, and console. Week 8 (final evaluation and release) is next; see
-> [docs/roadmap.md](docs/roadmap.md). Nothing in this README claims behavior that is not implemented.
+> **Status:** Week 8 complete. AgentGov **v0.1.0 (pre-release)** is published as a GitHub Release:
+> [release page](https://github.com/enjoy634/agentgov/releases/tag/v0.1.0) ·
+> [release notes](docs/releases/v0.1.0.md). The platform, evaluation evidence, retrospective, and
+> resume bullets are all in this repository. Nothing in this README claims behavior that is not
+> implemented.
 
 ## Why AgentGov
 
@@ -92,7 +94,12 @@ evaluation.
 - Docker Compose (PostgreSQL + API) and GitHub Actions CI.
 - `scripts/check_sdk.py` to verify the OpenHands SDK is importable and exposes the tools we build on.
 
-Planned (tracked in [docs/roadmap.md](docs/roadmap.md)): final evaluation, demo, and release.
+**Release and evidence:** [final evaluation report](reports/final-evaluation.md) ·
+[design retrospective](docs/blog/design-evaluation-retrospective.md) ·
+[resume bullets](docs/resume-bullets.md) ·
+[Week 8 summary](docs/week8-summary.md). Fresh-clone verification on 2026-12-17 installed core/dev
+dependencies and ran all 80 tests in 97.9 s cumulative (clone 56.6 s; test phase 18.72 s); details
+and limits are in the final report. Post-v0.1.0 follow-ups are tracked in [docs/roadmap.md](docs/roadmap.md).
 
 ## Architecture (target)
 
@@ -373,6 +380,11 @@ docs/                Architecture, roadmap, ADRs, threat model
 - [Roadmap](docs/roadmap.md)
 - [Week 1 SDK notes](docs/notes-week1-sdk.md)
 - [Week 2 summary](docs/week2-summary.md)
+- [Week 8 summary](docs/week8-summary.md)
+- [Release notes v0.1.0](docs/releases/v0.1.0.md)
+- [Final evaluation report](reports/final-evaluation.md)
+- [Design and evaluation retrospective](docs/blog/design-evaluation-retrospective.md)
+- [Resume bullets](docs/resume-bullets.md)
 - [Threat model](docs/security/threat-model.md)
 - [Compliance, privacy and data handling](docs/compliance.md)
 - Architecture decisions: [0001](docs/adr/0001-record-architecture-decisions.md),
